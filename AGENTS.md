@@ -10,7 +10,7 @@ A standalone native Windows desktop application built with **Tauri v2** (Rust ba
 - **Configuration (`release/config.json`):**
   - `hoshiReaderDir`: Optional explicit path override to the `Hoshi Reader` folder (or `null` for automatic discovery).
   - `shelves`: Configurable list of Hoshi Reader shelves (`{ shelf, slug, name, categoryLabel, filterLabel }`). Defaults to the 4 *Re:Zero* shelves (`Re:ゼロ`, `Re:ゼロ 短編集`, `Re:ゼロ Ex`, `Re:ゼロ 小編集`). Only `"shelf"` is required when adding a new shelf; other fields auto-populate if omitted.
-  - `deadlineGoal`: Optional `{ dueDate, startDate, startRemainingChars }` target finish goal persisted for the Dashboard due-date & schedule-backlog catch-up tracker (or `null`).
+  - `deadlineGoal`: Optional `{ dueDate, startDate, startRemainingChars, paceMode, weekdayBaseTarget, lockedWeekdayTarget, lockedWeekendTarget, lockedWeekendBonus, lockedPaceMode, lockedWeekdayBaseTarget }` target finish goal persisted for the Dashboard due-date & schedule-backlog catch-up tracker (supports both `'flat'` and `'weekday_weekend'` schedule modes, or `null`).
 - **Language- & Drive-Independent Hoshi Reader Auto-Discovery:**
   - When `hoshiReaderDir` is `null`, `discover_hoshi_reader_dir()` in `src-tauri/src/main.rs` automatically scans drive letters (`G:\`..`Z:\`, `D:\`..`F:\`, `C:\`) and `%USERPROFILE%` for any `<drive>\<localized-google-drive-folder>\Hoshi Reader\state` directory.
   - Works seamlessly across any OS/Google Drive language (`Meu Drive`, `My Drive`, `Mi unidad`, `マイドライブ`, `Mon Drive`, `Meine Ablage`, etc.) and any mounted drive letter.

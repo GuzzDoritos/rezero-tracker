@@ -5,14 +5,15 @@ let activeSeriesFilter = "all";
 let activeStatusFilter = "all";
 let bookSearchQuery = "";
 let selectedBookStem = null;
-let milestoneName = "Road to Volume 21";
+const DEFAULT_MILESTONE_NAME = "21巻までの道のり";
+let milestoneName = DEFAULT_MILESTONE_NAME;
 let milestoneStems = new Set();
 let selectedHeatmapDate = null;
 let dailyDetailsMap = new Map();
 let bookLookupMap = new Map();
 let bookSessionsMap = new Map();
 
-const fmtNum = (n) => Math.round(n).toLocaleString("en-US");
+const fmtNum = (n) => Math.round(n).toLocaleString("ja-JP");
 const fmtDec = (n, d = 1) => Number(n).toFixed(d);
 
 function getCoverUrl(stem, gen, coverFile) {
@@ -23,53 +24,85 @@ function getCoverUrl(stem, gen, coverFile) {
 const DEFAULT_SHELF_PRESETS = {
   "Re:ゼロ": {
     slug: "main",
-    name: "Main Novels",
-    categoryLabel: "本編 (Main Novels)",
-    filterLabel: "本編 (MAIN)",
+    name: "本編",
+    categoryLabel: "本編",
+    filterLabel: "本編",
   },
   "Re:ゼロ 短編集": {
     slug: "tanpenshuu",
-    name: "Tanpenshuu (短編集)",
-    categoryLabel: "短編集 (Tanpenshuu)",
-    filterLabel: "短編集 (TANPENSHUU)",
+    name: "短編集",
+    categoryLabel: "短編集",
+    filterLabel: "短編集",
   },
   "Re:ゼロ Ex": {
     slug: "ex",
-    name: "EX Novels",
-    categoryLabel: "Ex (EX Novels)",
-    filterLabel: "EX (EX NOVELS)",
+    name: "Ex",
+    categoryLabel: "Ex",
+    filterLabel: "Ex",
   },
   "Re:ゼロ 小編集": {
     slug: "shouhenshuu",
-    name: "Shouhenshuu (小編集)",
-    categoryLabel: "小編集 (Shouhenshuu)",
-    filterLabel: "小編集 (ART BOX)",
+    name: "小編集",
+    categoryLabel: "小編集",
+    filterLabel: "小編集",
   },
 };
 
 const SERIES_LABELS = {
-  main: "本編 (Main Novels)",
-  tanpenshuu: "短編集 (Tanpenshuu)",
-  ex: "Ex (EX Novels)",
-  shouhenshuu: "小編集 (Shouhenshuu)",
+  main: "本編",
+  tanpenshuu: "短編集",
+  ex: "Ex",
+  shouhenshuu: "小編集",
 };
+
+const LEGACY_SERIES_LABEL_MAP = {
+  "Main Novels": "本編",
+  "本編 (Main Novels)": "本編",
+  "本編 (MAIN)": "本編",
+  "Tanpenshuu (短編集)": "短編集",
+  "短編集 (Tanpenshuu)": "短編集",
+  "短編集 (TANPENSHUU)": "短編集",
+  "EX Novels": "Ex",
+  "Ex (EX Novels)": "Ex",
+  "EX (EX NOVELS)": "Ex",
+  "Shouhenshuu (小編集)": "小編集",
+  "小編集 (Shouhenshuu)": "小編集",
+  "小編集 (ART BOX)": "小編集",
+};
+
+function localizeSeriesLabel(label, slug) {
+  if (label && LEGACY_SERIES_LABEL_MAP[label]) {
+    return LEGACY_SERIES_LABEL_MAP[label];
+  }
+  return label || SERIES_LABELS[slug] || slug;
+}
 
 function getSeriesCategoryLabel(slug) {
   if (stateData && stateData.series) {
     const found = stateData.series.find((s) => s.slug === slug);
-    if (found && found.categoryLabel) return found.categoryLabel;
+    if (found && found.categoryLabel) {
+      return localizeSeriesLabel(found.categoryLabel, slug);
+    }
   }
   return SERIES_LABELS[slug] || slug;
 }
 
-const WEEKDAY_NAMES = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-const MONTH_NAMES = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const WEEKDAY_NAMES = ["日", "月", "火", "水", "木", "金", "土"];
+const MONTH_NAMES = ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"];
 
 function formatHHMM(totalSeconds) {
   const totalMin = Math.round((totalSeconds || 0) / 60);
   const hh = Math.floor(totalMin / 60);
   const mm = totalMin % 60;
-  return `${String(hh).padStart(2, "0")}h${String(mm).padStart(2, "0")}m`;
+  if (hh <= 0) return `${mm}分`;
+  return `${hh}時間${String(mm).padStart(2, "0")}分`;
+}
+
+function formatCharsShortJP(val) {
+  if (!val || val <= 0) return "0";
+  if (val >= 100000) return `${Math.round(val / 10000)}万`;
+  if (val >= 10000) return `${(val / 10000).toFixed(1).replace(/\.0$/, "")}万`;
+  return fmtNum(val);
 }
 
 function toDateKey(tsMs) {
@@ -187,19 +220,19 @@ function computePaceStats() {
 
   let filtered = sessions;
   let daysCount = 30;
-  let label = "30 DAYS";
+  let label = "30日間";
 
   if (selectedPaceWindow !== "all") {
     daysCount = parseInt(selectedPaceWindow, 10);
     const cutoff = nowMs - daysCount * 86400 * 1000;
     filtered = sessions.filter((s) => s.endedAt >= cutoff);
-    label = `${daysCount} DAYS`;
+    label = `${daysCount}日間`;
   } else {
     if (sessions.length > 0) {
       const firstMs = sessions[0].endedAt;
       daysCount = Math.max(1, (nowMs - firstMs) / (86400 * 1000));
     }
-    label = "ALL TIME";
+    label = "全期間";
   }
 
   const totalChars = filtered.reduce((acc, s) => acc + s.charactersRead, 0);
@@ -259,22 +292,21 @@ function renderSidebarAndStatus() {
   const orderedChecklistBooks = getOrderedChecklistBooks();
 
   document.getElementById("statePathSubtitle").textContent =
-    `LIVE WATCHER: ${stateData.stateDir}`;
+    `自動監視中：${stateData.stateDir}`;
   document.getElementById("statusTotalsLabel").textContent =
-    `${ov.completedBooks}/${ov.totalBooks} VOLUMES · ${sessCount} SESSIONS`;
+    `読了 ${ov.completedBooks}/${ov.totalBooks}冊・記録 ${sessCount}件`;
 
   document.getElementById("navChecklistCount").textContent = `(${orderedChecklistBooks.length})`;
   document.getElementById("navLibraryCount").textContent = `(${ov.totalBooks})`;
 
-  // Pinned "Now Reading" card
+  // 現在読書中ミニカード
   const allBooks = (stateData.series || []).flatMap((s) => s.books || []);
   let activeBook = allBooks.find((b) => b.status === "in_progress");
-  let eyebrowText = "NOW READING";
+  let eyebrowText = "現在読書中";
 
   if (!activeBook) {
-    // Fallback to first unread book in checklist (in custom order), or first book
     activeBook = orderedChecklistBooks.find((b) => b.status !== "completed") || allBooks[0];
-    eyebrowText = activeBook ? "UP NEXT IN QUEUE" : "NO ACTIVE VOLUME";
+    eyebrowText = activeBook ? "次の読書予定" : "読書中の巻なし";
   }
 
   const card = document.getElementById("nowReadingCard");
@@ -302,7 +334,7 @@ function renderOverview(pace) {
 
   document.getElementById("overallPctText").textContent = `${fmtDec(ov.progressPct, 2)}%`;
   document.getElementById("overallBooksPill").textContent =
-    `${ov.completedBooks} / ${ov.totalBooks}`;
+    `${ov.completedBooks} / ${ov.totalBooks} 冊`;
   document.getElementById("overallProgressBar").style.width =
     `${Math.min(100, ov.progressPct)}%`;
 
@@ -312,12 +344,12 @@ function renderOverview(pace) {
   document.getElementById("overallTimeLogged").textContent = formatHHMM(ov.readingTimeSec);
 
   document.getElementById("paceCardEyebrow").textContent =
-    `RECORDED PACE — ${pace.label}`;
+    `読書ペース — ${pace.label}`;
   document.getElementById("paceCharsPerDay").textContent = fmtNum(pace.charsPerDay);
   document.getElementById("paceCharsPerHour").textContent =
-    `${fmtNum(pace.cph)} chars/hr`;
+    `${fmtNum(pace.cph)} 文字/時`;
   document.getElementById("paceHoursPerDay").textContent =
-    `${formatHHMM(pace.hoursPerDay * 3600)} / day`;
+    `${formatHHMM(pace.hoursPerDay * 3600)} / 日`;
 
   const nowMs = stateData.generatedAt || Date.now();
   if (pace.charsPerDay > 0) {
@@ -327,11 +359,456 @@ function renderOverview(pace) {
     document.getElementById("overallFinishDate").textContent =
       formatDateEditorial(finishDate);
     document.getElementById("overallTimeRemaining").textContent =
-      `${formatHHMM(secRem)} (${fmtDec(daysRem, 1)} days)`;
+      `${formatHHMM(secRem)}（${fmtDec(daysRem, 1)}日）`;
   } else {
     document.getElementById("overallFinishDate").textContent = "—";
     document.getElementById("overallTimeRemaining").textContent = "—";
   }
+}
+
+const DEFAULT_WEEKDAY_BASE_TARGET = 50000;
+let uiGoalPaceMode = "flat";
+let uiGoalWeekdayBaseTarget = DEFAULT_WEEKDAY_BASE_TARGET;
+let weekdayBaseSaveTimer = null;
+
+function parseDateKeyToUtcDayNum(dateKey) {
+  if (typeof dateKey !== "string") return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey.trim());
+  if (!m) return null;
+  const year = parseInt(m[1], 10);
+  const month = parseInt(m[2], 10);
+  const day = parseInt(m[3], 10);
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() !== month - 1 ||
+    dt.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return Math.floor(dt.getTime() / 86400000);
+}
+
+function utcDayNumToDateKey(dayNum) {
+  const dt = new Date(dayNum * 86400000);
+  const yyyy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getUTCDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function addDaysToDateKey(dateKey, deltaDays) {
+  const dayNum = parseDateKeyToUtcDayNum(dateKey);
+  if (dayNum === null) return null;
+  return utcDayNumToDateKey(dayNum + deltaDays);
+}
+
+function dayNumToDow(dayNum) {
+  return new Date(dayNum * 86400000).getUTCDay();
+}
+
+function isWeekendDateKey(dateKey) {
+  const dayNum = parseDateKeyToUtcDayNum(dateKey);
+  if (dayNum === null) return false;
+  const dow = dayNumToDow(dayNum);
+  return dow === 0 || dow === 6;
+}
+
+function countCalendarDays(startKey, endKey) {
+  const startNum = parseDateKeyToUtcDayNum(startKey);
+  const endNum = parseDateKeyToUtcDayNum(endKey);
+  if (startNum === null || endNum === null || endNum < startNum) {
+    return { totalDays: 0, weekdays: 0, weekends: 0 };
+  }
+  const totalDays = endNum - startNum + 1;
+  const fullWeeks = Math.floor(totalDays / 7);
+  const rem = totalDays % 7;
+  let weekdays = fullWeeks * 5;
+  let weekends = fullWeeks * 2;
+  const startDow = dayNumToDow(startNum);
+  for (let i = 0; i < rem; i++) {
+    const dow = (startDow + i) % 7;
+    if (dow === 0 || dow === 6) weekends++;
+    else weekdays++;
+  }
+  return { totalDays, weekdays, weekends };
+}
+
+function computeSplitPaceTargets(remainingChars, weekdays, weekends, weekdayBaseTarget) {
+  const R = Math.max(0, Number(remainingChars) || 0);
+  const W = Math.max(0, Math.floor(Number(weekdays) || 0));
+  const E = Math.max(0, Math.floor(Number(weekends) || 0));
+  const D = W + E;
+  const B = Math.max(0, Math.round(Number(weekdayBaseTarget) || 0));
+
+  if (D <= 0 || R <= 0) {
+    return {
+      totalDays: D,
+      weekdays: W,
+      weekends: E,
+      weekdayTarget: 0,
+      weekendTarget: 0,
+      weekendBonus: 0,
+      fallbackReason: D <= 0 ? "no_days" : "completed",
+      isSplitActive: false,
+    };
+  }
+
+  if (E === 0) {
+    const flat = Math.ceil(R / D);
+    return {
+      totalDays: D,
+      weekdays: W,
+      weekends: E,
+      weekdayTarget: flat,
+      weekendTarget: flat,
+      weekendBonus: 0,
+      fallbackReason: "no_weekends",
+      isSplitActive: false,
+    };
+  }
+
+  if (W === 0) {
+    const we = Math.ceil(R / E);
+    return {
+      totalDays: D,
+      weekdays: W,
+      weekends: E,
+      weekdayTarget: 0,
+      weekendTarget: we,
+      weekendBonus: 0,
+      fallbackReason: "weekend_only",
+      isSplitActive: false,
+    };
+  }
+
+  if (R <= D * B) {
+    const flat = Math.ceil(R / D);
+    return {
+      totalDays: D,
+      weekdays: W,
+      weekends: E,
+      weekdayTarget: flat,
+      weekendTarget: flat,
+      weekendBonus: 0,
+      fallbackReason: "weekday_covers_goal",
+      isSplitActive: false,
+    };
+  }
+
+  const weekdayTarget = B;
+  const weekendTarget = Math.ceil((R - W * B) / E);
+  const weekendBonus = weekendTarget - weekdayTarget;
+  return {
+    totalDays: D,
+    weekdays: W,
+    weekends: E,
+    weekdayTarget,
+    weekendTarget,
+    weekendBonus,
+    fallbackReason: null,
+    isSplitActive: true,
+  };
+}
+
+function getQuotaForDate(dateKey, weekdayTarget, weekendTarget) {
+  return isWeekendDateKey(dateKey) ? weekendTarget : weekdayTarget;
+}
+
+function sumLockedQuotaBeforeDate(
+  lockedDateKey,
+  todayKey,
+  lockedWeekdayTarget,
+  lockedWeekendTarget,
+  dueDateKey = null
+) {
+  const startNum = parseDateKeyToUtcDayNum(lockedDateKey);
+  const todayNum = parseDateKeyToUtcDayNum(todayKey);
+  if (startNum === null || todayNum === null || todayNum <= startNum) {
+    return { expectedBeforeToday: 0, elapsedDays: 0, elapsedWeekdays: 0, elapsedWeekends: 0 };
+  }
+  let endNum = todayNum - 1;
+  if (dueDateKey) {
+    const dueNum = parseDateKeyToUtcDayNum(dueDateKey);
+    if (dueNum !== null && endNum > dueNum) endNum = dueNum;
+  }
+  if (endNum < startNum) {
+    return { expectedBeforeToday: 0, elapsedDays: 0, elapsedWeekdays: 0, elapsedWeekends: 0 };
+  }
+  const endKey = utcDayNumToDateKey(endNum);
+  const counts = countCalendarDays(lockedDateKey, endKey);
+  const expectedBeforeToday =
+    counts.weekdays * lockedWeekdayTarget + counts.weekends * lockedWeekendTarget;
+  return {
+    expectedBeforeToday,
+    elapsedDays: counts.totalDays,
+    elapsedWeekdays: counts.weekdays,
+    elapsedWeekends: counts.weekends,
+  };
+}
+
+function buildLockedDeadlineGoal(dueDateStr, todayKey, remStartOfToday, paceMode, weekdayBaseTarget) {
+  const mode = paceMode === "weekday_weekend" ? "weekday_weekend" : "flat";
+  const base = Math.max(
+    0,
+    Math.round(
+      weekdayBaseTarget === null || weekdayBaseTarget === undefined || Number.isNaN(Number(weekdayBaseTarget))
+        ? DEFAULT_WEEKDAY_BASE_TARGET
+        : Number(weekdayBaseTarget)
+    )
+  );
+  const rem = Math.max(0, Math.round(Number(remStartOfToday) || 0));
+
+  if (mode === "weekday_weekend") {
+    const cal = countCalendarDays(todayKey, dueDateStr);
+    const split = computeSplitPaceTargets(rem, cal.weekdays, cal.weekends, base);
+    return {
+      dueDate: dueDateStr,
+      startDate: todayKey,
+      startRemainingChars: rem,
+      paceMode: "weekday_weekend",
+      weekdayBaseTarget: base,
+      lockedWeekdayTarget: split.weekdayTarget,
+      lockedWeekendTarget: split.weekendTarget,
+      lockedWeekendBonus: split.weekendBonus,
+      lockedPaceMode: "weekday_weekend",
+      lockedWeekdayBaseTarget: base,
+    };
+  }
+
+  return {
+    dueDate: dueDateStr,
+    startDate: todayKey,
+    startRemainingChars: rem,
+    paceMode: "flat",
+    weekdayBaseTarget: base,
+    lockedWeekdayTarget: null,
+    lockedWeekendTarget: null,
+    lockedWeekendBonus: null,
+    lockedPaceMode: "flat",
+    lockedWeekdayBaseTarget: null,
+  };
+}
+
+function evaluateDeadlineGoal(goal, { todayKey, charsReadToday, remNow, remStartOfToday }) {
+  if (!goal || !goal.dueDate) return null;
+  const todayNum = parseDateKeyToUtcDayNum(todayKey);
+  const dueNum = parseDateKeyToUtcDayNum(goal.dueDate);
+  if (todayNum === null || dueNum === null) return null;
+
+  const rawStartKey = goal.startDate || todayKey;
+  const parsedStartNum = parseDateKeyToUtcDayNum(rawStartKey);
+  const startKey = parsedStartNum !== null ? rawStartKey : todayKey;
+  const startNum = parsedStartNum !== null ? parsedStartNum : todayNum;
+  const startRem = goal.startRemainingChars > 0 ? goal.startRemainingChars : remStartOfToday;
+
+  const paceMode = goal.paceMode === "weekday_weekend" ? "weekday_weekend" : "flat";
+  const weekdayBaseTarget = Math.max(
+    0,
+    Math.round(
+      goal.weekdayBaseTarget === null ||
+        goal.weekdayBaseTarget === undefined ||
+        Number.isNaN(Number(goal.weekdayBaseTarget))
+        ? DEFAULT_WEEKDAY_BASE_TARGET
+        : Number(goal.weekdayBaseTarget)
+    )
+  );
+
+  const diffDays = dueNum - todayNum;
+  const daysLeftInclToday = diffDays + 1;
+  const daysLeftAfterToday = Math.max(0, diffDays);
+  const liveCalendar = countCalendarDays(todayKey, goal.dueDate);
+  const lockedCalendar = countCalendarDays(startKey, goal.dueDate);
+  const totalGoalDays = Math.max(1, lockedCalendar.totalDays || dueNum - startNum + 1);
+  const baselineDailyQuota = startRem / totalGoalDays;
+  const isTodayWeekend = isWeekendDateKey(todayKey);
+
+  const hasLockedSplit =
+    goal.lockedWeekdayTarget !== null &&
+    goal.lockedWeekdayTarget !== undefined &&
+    goal.lockedWeekendTarget !== null &&
+    goal.lockedWeekendTarget !== undefined;
+  const lockedPaceMode =
+    goal.lockedPaceMode === "weekday_weekend" || goal.lockedPaceMode === "flat"
+      ? goal.lockedPaceMode
+      : hasLockedSplit
+      ? "weekday_weekend"
+      : "flat";
+  const useSplitBaseline = lockedPaceMode === "weekday_weekend" && hasLockedSplit;
+
+  const lockedWeekdayTarget = useSplitBaseline ? Number(goal.lockedWeekdayTarget) : null;
+  const lockedWeekendTarget = useSplitBaseline ? Number(goal.lockedWeekendTarget) : null;
+  const lockedWeekendBonus = useSplitBaseline
+    ? goal.lockedWeekendBonus !== null && goal.lockedWeekendBonus !== undefined
+      ? Number(goal.lockedWeekendBonus)
+      : Math.max(0, lockedWeekendTarget - lockedWeekdayTarget)
+    : null;
+
+  let baselineMismatch = null;
+  if (paceMode !== lockedPaceMode) {
+    baselineMismatch = {
+      reason: "mode",
+      lockedPaceMode,
+      activePaceMode: paceMode,
+    };
+  } else if (paceMode === "weekday_weekend") {
+    if (!hasLockedSplit) {
+      baselineMismatch = {
+        reason: "mode",
+        lockedPaceMode: "flat",
+        activePaceMode: paceMode,
+      };
+    } else if (
+      goal.lockedWeekdayBaseTarget !== null &&
+      goal.lockedWeekdayBaseTarget !== undefined
+    ) {
+      const lockedBase = Math.max(0, Math.round(Number(goal.lockedWeekdayBaseTarget)));
+      if (lockedBase !== weekdayBaseTarget) {
+        baselineMismatch = {
+          reason: "weekday_base",
+          lockedWeekdayBaseTarget: lockedBase,
+          activeWeekdayBaseTarget: weekdayBaseTarget,
+        };
+      }
+    } else {
+      const recomputedLocked = computeSplitPaceTargets(
+        startRem,
+        lockedCalendar.weekdays,
+        lockedCalendar.weekends,
+        weekdayBaseTarget
+      );
+      if (
+        recomputedLocked.weekdayTarget !== lockedWeekdayTarget ||
+        recomputedLocked.weekendTarget !== lockedWeekendTarget
+      ) {
+        baselineMismatch = {
+          reason: "weekday_base",
+          lockedWeekdayBaseTarget: lockedWeekdayTarget,
+          activeWeekdayBaseTarget: weekdayBaseTarget,
+        };
+      }
+    }
+  }
+
+  const baseInfo = {
+    dueDate: goal.dueDate,
+    startKey,
+    startRem,
+    paceMode,
+    weekdayBaseTarget,
+    lockedPaceMode,
+    useSplitBaseline,
+    baselineDailyQuota,
+    lockedWeekdayTarget,
+    lockedWeekendTarget,
+    lockedWeekendBonus,
+    baselineMismatch,
+    diffDays,
+    daysLeftInclToday,
+    daysLeftAfterToday,
+    totalGoalDays,
+    liveCalendar,
+    lockedCalendar,
+    isTodayWeekend,
+  };
+
+  if (remNow <= 0) {
+    return { ...baseInfo, status: "completed" };
+  }
+
+  if (daysLeftInclToday <= 0) {
+    return { ...baseInfo, status: "overdue", daysOverdue: Math.abs(diffDays) };
+  }
+
+  const liveFlatTarget = remStartOfToday / daysLeftInclToday;
+  const liveSplit = computeSplitPaceTargets(
+    remStartOfToday,
+    liveCalendar.weekdays,
+    liveCalendar.weekends,
+    weekdayBaseTarget
+  );
+  const todayQuota =
+    paceMode === "weekday_weekend"
+      ? getQuotaForDate(todayKey, liveSplit.weekdayTarget, liveSplit.weekendTarget)
+      : liveFlatTarget;
+  const remTodayAdjusted = Math.max(0, todayQuota - charsReadToday);
+  const todayPct =
+    todayQuota > 0 ? Math.min(100, (charsReadToday / todayQuota) * 100) : 100;
+
+  let expectedBeforeToday = 0;
+  let idealRemStartOfToday = startRem;
+  let idealRemEndOfToday = startRem;
+  let lockedTodayQuota = baselineDailyQuota;
+  let lockedTodayQuotaEffective = baselineDailyQuota;
+  let elapsedWeekdays = 0;
+  let elapsedWeekends = 0;
+
+  if (useSplitBaseline) {
+    const elapsed = sumLockedQuotaBeforeDate(
+      startKey,
+      todayKey,
+      lockedWeekdayTarget,
+      lockedWeekendTarget,
+      goal.dueDate
+    );
+    elapsedWeekdays = elapsed.elapsedWeekdays;
+    elapsedWeekends = elapsed.elapsedWeekends;
+    lockedTodayQuota = getQuotaForDate(todayKey, lockedWeekdayTarget, lockedWeekendTarget);
+
+    if (todayNum < startNum) {
+      expectedBeforeToday = 0;
+      idealRemStartOfToday = startRem;
+      idealRemEndOfToday = startRem;
+      lockedTodayQuotaEffective = 0;
+    } else {
+      expectedBeforeToday = Math.min(startRem, elapsed.expectedBeforeToday);
+      const expectedThroughToday = Math.min(
+        startRem,
+        elapsed.expectedBeforeToday + lockedTodayQuota
+      );
+      idealRemStartOfToday = Math.max(0, startRem - expectedBeforeToday);
+      idealRemEndOfToday = Math.max(0, startRem - expectedThroughToday);
+      lockedTodayQuotaEffective = Math.max(0, idealRemStartOfToday - idealRemEndOfToday);
+    }
+  } else {
+    idealRemStartOfToday = Math.min(startRem, baselineDailyQuota * daysLeftInclToday);
+    idealRemEndOfToday = Math.min(startRem, baselineDailyQuota * daysLeftAfterToday);
+    expectedBeforeToday = Math.max(0, startRem - idealRemStartOfToday);
+    lockedTodayQuota = baselineDailyQuota;
+    lockedTodayQuotaEffective = Math.max(0, idealRemStartOfToday - idealRemEndOfToday);
+  }
+
+  const actualProgressBeforeToday = startRem - remStartOfToday;
+  const pastBacklog = Math.round(remStartOfToday - idealRemStartOfToday);
+  const catchUpTotalToday = Math.max(0, remStartOfToday - idealRemEndOfToday);
+  const catchUpRemToday = Math.max(0, remNow - idealRemEndOfToday);
+  const aheadChars = Math.max(0, Math.round(idealRemEndOfToday - remNow));
+  const isBehindBaseline = pastBacklog > 50 && catchUpRemToday > 0;
+  const isCaughtUpToday = catchUpRemToday <= 50;
+
+  return {
+    ...baseInfo,
+    status: "active",
+    liveFlatTarget,
+    liveSplit,
+    todayQuota,
+    remTodayAdjusted,
+    todayPct,
+    expectedBeforeToday,
+    actualProgressBeforeToday,
+    elapsedWeekdays,
+    elapsedWeekends,
+    idealRemStartOfToday,
+    idealRemEndOfToday,
+    lockedTodayQuota,
+    lockedTodayQuotaEffective,
+    pastBacklog,
+    catchUpTotalToday,
+    catchUpRemToday,
+    aheadChars,
+    isBehindBaseline,
+    isCaughtUpToday,
+  };
 }
 
 function getTodayReadingStats() {
@@ -345,17 +822,25 @@ function getTodayReadingStats() {
   return { nowMs, todayKey, charsReadToday, secReadToday, remNow, remStartOfToday };
 }
 
-async function setDeadlineGoal(dueDateStr) {
-  if (!dueDateStr || !stateData) return;
-  const { todayKey, remStartOfToday } = getTodayReadingStats();
-  const goalPayload = {
-    dueDate: dueDateStr,
-    startDate: todayKey,
-    startRemainingChars: remStartOfToday,
-  };
-  if (!stateData.config) stateData.config = {};
-  stateData.config.deadlineGoal = goalPayload;
-  renderAll();
+function syncGoalControlsUI(paceMode, weekdayBaseTarget) {
+  const toggleGroup = document.getElementById("goalPaceModeToggle");
+  if (toggleGroup) {
+    toggleGroup.querySelectorAll(".goal-mode-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.mode === paceMode);
+    });
+  }
+  const baseGroup = document.getElementById("goalWeekdayBaseGroup");
+  if (baseGroup) {
+    baseGroup.style.display = paceMode === "weekday_weekend" ? "inline-flex" : "none";
+  }
+  const baseInput = document.getElementById("goalWeekdayBaseInput");
+  if (baseInput && document.activeElement !== baseInput) {
+    baseInput.value = String(weekdayBaseTarget);
+  }
+}
+
+async function persistDeadlineGoal(goalPayload) {
+  if (typeof window === "undefined" || !window.__TAURI__ || !window.__TAURI__.core) return;
   try {
     await window.__TAURI__.core.invoke("save_deadline_goal", { payload: goalPayload });
   } catch (e) {
@@ -363,18 +848,128 @@ async function setDeadlineGoal(dueDateStr) {
   }
 }
 
+async function setDeadlineGoal(dueDateStr) {
+  if (!dueDateStr || !stateData) return;
+  if (weekdayBaseSaveTimer) {
+    clearTimeout(weekdayBaseSaveTimer);
+    weekdayBaseSaveTimer = null;
+  }
+  const baseInput = document.getElementById("goalWeekdayBaseInput");
+  if (baseInput && baseInput.value.trim() !== "") {
+    const parsed = Number(baseInput.value);
+    if (!Number.isNaN(parsed) && parsed >= 0) {
+      uiGoalWeekdayBaseTarget = Math.round(parsed);
+    }
+  }
+  const { todayKey, remStartOfToday } = getTodayReadingStats();
+  const goalPayload = buildLockedDeadlineGoal(
+    dueDateStr,
+    todayKey,
+    remStartOfToday,
+    uiGoalPaceMode,
+    uiGoalWeekdayBaseTarget
+  );
+  if (!stateData.config) stateData.config = {};
+  stateData.config.deadlineGoal = goalPayload;
+  renderAll();
+  await persistDeadlineGoal(goalPayload);
+}
+
+async function setGoalPaceMode(newMode) {
+  uiGoalPaceMode = newMode === "weekday_weekend" ? "weekday_weekend" : "flat";
+  syncGoalControlsUI(uiGoalPaceMode, uiGoalWeekdayBaseTarget);
+
+  if (stateData && stateData.config && stateData.config.deadlineGoal) {
+    stateData.config.deadlineGoal = {
+      ...stateData.config.deadlineGoal,
+      paceMode: uiGoalPaceMode,
+      weekdayBaseTarget: uiGoalWeekdayBaseTarget,
+    };
+    renderDeadlineGoal(computePaceStats());
+    await persistDeadlineGoal(stateData.config.deadlineGoal);
+  }
+}
+
+function handleGoalWeekdayBaseChange(rawValue, { commit = false } = {}) {
+  const trimmed = String(rawValue ?? "").trim();
+  if (trimmed === "") {
+    if (commit) {
+      const baseInput = document.getElementById("goalWeekdayBaseInput");
+      if (baseInput) baseInput.value = String(uiGoalWeekdayBaseTarget);
+    }
+    return;
+  }
+  const parsed = Number(trimmed);
+  if (Number.isNaN(parsed)) {
+    if (commit) {
+      const baseInput = document.getElementById("goalWeekdayBaseInput");
+      if (baseInput) baseInput.value = String(uiGoalWeekdayBaseTarget);
+    }
+    return;
+  }
+
+  const nextVal = Math.max(0, Math.round(parsed));
+  uiGoalWeekdayBaseTarget = nextVal;
+  if (commit) {
+    const baseInput = document.getElementById("goalWeekdayBaseInput");
+    if (baseInput) baseInput.value = String(nextVal);
+  }
+
+  if (stateData && stateData.config && stateData.config.deadlineGoal) {
+    stateData.config.deadlineGoal = {
+      ...stateData.config.deadlineGoal,
+      paceMode: uiGoalPaceMode,
+      weekdayBaseTarget: nextVal,
+    };
+    renderDeadlineGoal(computePaceStats());
+
+    if (weekdayBaseSaveTimer) {
+      clearTimeout(weekdayBaseSaveTimer);
+      weekdayBaseSaveTimer = null;
+    }
+    if (commit) {
+      persistDeadlineGoal(stateData.config.deadlineGoal);
+    } else {
+      weekdayBaseSaveTimer = setTimeout(() => {
+        weekdayBaseSaveTimer = null;
+        if (stateData && stateData.config && stateData.config.deadlineGoal) {
+          persistDeadlineGoal(stateData.config.deadlineGoal);
+        }
+      }, 350);
+    }
+  }
+}
+
 async function clearDeadlineGoal() {
   if (!stateData) return;
+  if (weekdayBaseSaveTimer) {
+    clearTimeout(weekdayBaseSaveTimer);
+    weekdayBaseSaveTimer = null;
+  }
   if (!stateData.config) stateData.config = {};
   stateData.config.deadlineGoal = null;
   const input = document.getElementById("goalDueDateInput");
   if (input) input.value = "";
   renderAll();
-  try {
-    await window.__TAURI__.core.invoke("save_deadline_goal", { payload: null });
-  } catch (e) {
-    console.error("Failed to clear deadline goal:", e);
+  await persistDeadlineGoal(null);
+}
+
+function formatLockedBaselineSummary(evalRes) {
+  if (evalRes.useSplitBaseline) {
+    if (evalRes.lockedCalendar.totalDays <= 0) {
+      return `平日 ${fmtNum(evalRes.lockedWeekdayTarget)} / 週末 ${fmtNum(evalRes.lockedWeekendTarget)}`;
+    }
+    if (evalRes.lockedCalendar.weekends === 0) {
+      return `平日 ${fmtNum(evalRes.lockedWeekdayTarget)}`;
+    }
+    if (evalRes.lockedCalendar.weekdays === 0) {
+      return `週末 ${fmtNum(evalRes.lockedWeekendTarget)}`;
+    }
+    return `平日 ${fmtNum(evalRes.lockedWeekdayTarget)} / 週末 ${fmtNum(evalRes.lockedWeekendTarget)}`;
   }
+  return evalRes.baselineMismatch
+    ? `${fmtNum(evalRes.baselineDailyQuota)}文字/日・均等`
+    : `${fmtNum(evalRes.baselineDailyQuota)}文字/日`;
 }
 
 function renderDeadlineGoal(pace) {
@@ -386,19 +981,34 @@ function renderDeadlineGoal(pace) {
   const emptyHintEl = document.getElementById("goalEmptyHint");
   const gridEl = document.getElementById("goalMetricsGrid");
   const catchupCell = document.getElementById("goalCatchupCell");
+  const mismatchEl = document.getElementById("goalBaselineMismatch");
+  const daysSplitMetaEl = document.getElementById("goalDaysSplitMeta");
+  const reqPaceTagEl = document.getElementById("goalReqPaceTag");
+  const todayTypeTagEl = document.getElementById("goalTodayTypeTag");
 
   if (!inputEl || !badgeEl || !emptyHintEl || !gridEl) return;
 
   if (!goal || !goal.dueDate) {
     inputEl.value = "";
     resetBtn.style.display = "none";
+    resetBtn.classList.remove("needs-relock");
     clearBtn.style.display = "none";
+    if (mismatchEl) mismatchEl.style.display = "none";
     emptyHintEl.style.display = "block";
     gridEl.style.display = "none";
     badgeEl.className = "goal-status-badge";
-    badgeEl.textContent = "NO DUE DATE SET";
+    badgeEl.textContent = "目標日未設定";
+    syncGoalControlsUI(uiGoalPaceMode, uiGoalWeekdayBaseTarget);
     return;
   }
+
+  const todayStats = getTodayReadingStats();
+  const evalRes = evaluateDeadlineGoal(goal, todayStats);
+  if (!evalRes) return;
+
+  uiGoalPaceMode = evalRes.paceMode;
+  uiGoalWeekdayBaseTarget = evalRes.weekdayBaseTarget;
+  syncGoalControlsUI(evalRes.paceMode, evalRes.weekdayBaseTarget);
 
   inputEl.value = goal.dueDate;
   resetBtn.style.display = "inline-block";
@@ -406,21 +1016,7 @@ function renderDeadlineGoal(pace) {
   emptyHintEl.style.display = "none";
   gridEl.style.display = "grid";
 
-  const { todayKey, charsReadToday, remNow, remStartOfToday } = getTodayReadingStats();
-  const todayNoon = new Date(todayKey + "T12:00:00");
-  const dueNoon = new Date(goal.dueDate + "T12:00:00");
-  if (isNaN(dueNoon.getTime())) return;
-  const startKey = goal.startDate || todayKey;
-  const parsedStart = new Date(startKey + "T12:00:00");
-  const startNoon = isNaN(parsedStart.getTime()) ? todayNoon : parsedStart;
-  const startRem = goal.startRemainingChars > 0 ? goal.startRemainingChars : remStartOfToday;
-
-  const diffDays = Math.round((dueNoon - todayNoon) / 86400000);
-  const daysLeftInclToday = diffDays + 1;
-  const daysLeftAfterToday = Math.max(0, diffDays);
-  const totalGoalDays = Math.max(1, Math.round((dueNoon - startNoon) / 86400000) + 1);
-  const baselineDailyQuota = startRem / totalGoalDays;
-
+  const { charsReadToday, remNow, remStartOfToday } = todayStats;
   const daysLeftValEl = document.getElementById("goalDaysLeftVal");
   const daysLeftSubEl = document.getElementById("goalDaysLeftSub");
   const reqPaceValEl = document.getElementById("goalReqPaceVal");
@@ -433,107 +1029,260 @@ function renderDeadlineGoal(pace) {
 
   catchupCell.classList.remove("is-behind", "is-ontrack");
 
-  if (remNow <= 0) {
+  const baselineSummary = formatLockedBaselineSummary(evalRes);
+  const dueDisp = evalRes.dueDate.replace(/-/g, ".");
+  const startDisp = evalRes.startKey.replace(/-/g, ".");
+
+  // 設定変更と固定基準の不一致表示
+  if (evalRes.baselineMismatch && evalRes.status === "active") {
+    resetBtn.classList.add("needs-relock");
+    if (mismatchEl) {
+      mismatchEl.style.display = "inline-block";
+      if (evalRes.baselineMismatch.reason === "mode") {
+        if (evalRes.baselineMismatch.lockedPaceMode === "flat") {
+          mismatchEl.textContent = `基準は「毎日均等（${fmtNum(
+            evalRes.baselineDailyQuota
+          )}文字/日）」で固定中・「基準を再固定」で切替`;
+        } else {
+          mismatchEl.textContent = `基準は「平日＋週末（${baselineSummary}）」で固定中・「基準を再固定」で切替`;
+        }
+      } else {
+        mismatchEl.textContent = `基準は平日 ${fmtNum(
+          evalRes.baselineMismatch.lockedWeekdayBaseTarget
+        )}文字/日 で固定中・「基準を再固定」で反映`;
+      }
+    }
+  } else {
+    resetBtn.classList.remove("needs-relock");
+    if (mismatchEl) mismatchEl.style.display = "none";
+  }
+
+  if (evalRes.status === "completed") {
     badgeEl.className = "goal-status-badge on-track";
-    badgeEl.textContent = "COMPLETED";
-    daysLeftValEl.textContent = "COMPLETED";
-    daysLeftSubEl.textContent = `Due ${goal.dueDate.replace(/-/g, ".")} · All active shelves finished`;
-    reqPaceValEl.textContent = "0 chars/day";
-    reqPaceSubEl.textContent = "Target archive complete";
-    todayRemValEl.textContent = "DONE!";
+    badgeEl.textContent = "全巻読了";
+    daysLeftValEl.textContent = "全巻読了";
+    if (daysSplitMetaEl) daysSplitMetaEl.style.display = "none";
+    daysLeftSubEl.textContent = `目標 ${dueDisp}・対象の本棚をすべて読了`;
+    reqPaceValEl.textContent = "0 文字/日";
+    if (reqPaceTagEl) reqPaceTagEl.style.display = "none";
+    reqPaceSubEl.textContent = "対象シリーズ読了済み";
+    if (todayTypeTagEl) todayTypeTagEl.style.display = "none";
+    todayRemValEl.textContent = "読了済み";
     todayBarEl.style.width = "100%";
-    todayRemSubEl.textContent = `Read today: ${fmtNum(charsReadToday)} chars`;
+    todayRemSubEl.textContent = `本日既読: ${fmtNum(charsReadToday)}文字`;
     catchupCell.classList.add("is-ontrack");
-    catchupValEl.textContent = "ON TRACK (0 chars)";
-    catchupSubEl.textContent = "Series complete";
+    catchupValEl.textContent = "順調（残り 0文字）";
+    catchupSubEl.textContent = "全巻読了";
     return;
   }
 
-  if (daysLeftInclToday <= 0) {
-    const daysOverdue = Math.abs(diffDays);
+  if (evalRes.status === "overdue") {
     const remSec = pace.cph > 0 ? (remNow / pace.cph) * 3600 : 0;
     badgeEl.className = "goal-status-badge overdue";
-    badgeEl.textContent = `OVERDUE (${daysOverdue}d PAST DUE)`;
-    daysLeftValEl.textContent = "PAST DUE";
-    daysLeftSubEl.textContent = `Due ${goal.dueDate.replace(/-/g, ".")} · Locked ${startKey.replace(/-/g, ".")} (${fmtNum(baselineDailyQuota)}/d)`;
-    reqPaceValEl.textContent = `${fmtNum(remNow)} chars left`;
-    reqPaceSubEl.textContent = pace.cph > 0 ? `~${formatHHMM(remSec)} total reading left` : "Past due date";
-    todayRemValEl.textContent = `${fmtNum(remNow)} chars`;
-    todayBarEl.style.width = `${remStartOfToday > 0 ? Math.min(100, (charsReadToday / remStartOfToday) * 100) : 0}%`;
-    todayRemSubEl.textContent = `Read today: ${fmtNum(charsReadToday)} chars`;
+    badgeEl.textContent = `期限超過（${evalRes.daysOverdue}日経過）`;
+    daysLeftValEl.textContent = "期限超過";
+    if (daysSplitMetaEl) daysSplitMetaEl.style.display = "none";
+    daysLeftSubEl.textContent = `目標 ${dueDisp}・基準固定 ${startDisp}（${baselineSummary}）`;
+    reqPaceValEl.textContent = `残り ${fmtNum(remNow)}文字`;
+    if (reqPaceTagEl) reqPaceTagEl.style.display = "none";
+    reqPaceSubEl.textContent =
+      pace.cph > 0 ? `残り合計 約${formatHHMM(remSec)}` : "目標読了日を過ぎています";
+    if (todayTypeTagEl) todayTypeTagEl.style.display = "none";
+    todayRemValEl.textContent = `${fmtNum(remNow)} 文字`;
+    todayBarEl.style.width = `${
+      remStartOfToday > 0 ? Math.min(100, (charsReadToday / remStartOfToday) * 100) : 0
+    }%`;
+    todayRemSubEl.textContent = `本日既読: ${fmtNum(charsReadToday)}文字`;
     catchupCell.classList.add("is-behind");
-    catchupValEl.textContent = `${fmtNum(remNow)} chars today`;
-    catchupSubEl.textContent = `Finish remaining archive to clear overdue goal${pace.cph > 0 ? ` (~${formatHHMM(remSec)})` : ""}`;
+    catchupValEl.textContent = `本日 ${fmtNum(remNow)}文字`;
+    catchupSubEl.textContent = `残りの全文字を読了して期限超過を解消${
+      pace.cph > 0 ? `（約${formatHHMM(remSec)}）` : ""
+    }`;
     return;
   }
 
-  // Adjusted daily target from today through due date (inclusive)
-  const dailyTargetFromToday = remStartOfToday / daysLeftInclToday;
-  const reqSecPerDay = pace.cph > 0 ? (dailyTargetFromToday / pace.cph) * 3600 : 0;
-  const remTodayAdjusted = Math.max(0, dailyTargetFromToday - charsReadToday);
-  const remTodaySec = pace.cph > 0 ? (remTodayAdjusted / pace.cph) * 3600 : 0;
-  const todayPct = dailyTargetFromToday > 0 ? Math.min(100, (charsReadToday / dailyTargetFromToday) * 100) : 100;
-
-  // Schedule Backlog model against locked baseline daily quota
-  const idealRemStartOfToday = Math.min(startRem, baselineDailyQuota * daysLeftInclToday);
-  const idealRemEndOfToday = Math.min(startRem, baselineDailyQuota * daysLeftAfterToday);
-  const pastBacklog = Math.round(remStartOfToday - idealRemStartOfToday);
-  const catchUpTotalToday = Math.max(0, remStartOfToday - idealRemEndOfToday);
-  const catchUpRemToday = Math.max(0, remNow - idealRemEndOfToday);
-  const catchUpRemSec = pace.cph > 0 ? (catchUpRemToday / pace.cph) * 3600 : 0;
-  const aheadChars = Math.max(0, Math.round(idealRemEndOfToday - remNow));
-
-  const isBehindBaseline = pastBacklog > 50 && catchUpRemToday > 0;
-  const isCaughtUpToday = catchUpRemToday <= 50;
-
-  if (isBehindBaseline) {
+  // ヘッダーステータスバッジ
+  if (evalRes.isBehindBaseline) {
     badgeEl.className = "goal-status-badge behind";
-    badgeEl.textContent = `BEHIND SCHEDULE (+${fmtNum(pastBacklog)} BACKLOG)`;
-  } else if (isCaughtUpToday && aheadChars > 500) {
+    badgeEl.textContent = `遅れあり（+${fmtNum(evalRes.pastBacklog)}文字）`;
+  } else if (evalRes.isCaughtUpToday && evalRes.aheadChars > 500) {
     badgeEl.className = "goal-status-badge ahead";
-    badgeEl.textContent = `AHEAD OF TRACK (+${fmtNum(aheadChars)} CHARS)`;
-  } else if (isCaughtUpToday) {
+    badgeEl.textContent = `先行中（+${fmtNum(evalRes.aheadChars)}文字）`;
+  } else if (evalRes.isCaughtUpToday) {
     badgeEl.className = "goal-status-badge on-track";
-    badgeEl.textContent = "ON TRACK · TODAY DONE";
+    badgeEl.textContent = "順調・本日達成";
   } else {
     badgeEl.className = "goal-status-badge on-track";
-    badgeEl.textContent = "ON SCHEDULE · TODAY IN PROGRESS";
+    badgeEl.textContent = "順調・本日進行中";
   }
 
-  daysLeftValEl.textContent = `${daysLeftInclToday} ${daysLeftInclToday === 1 ? "DAY" : "DAYS"}`;
-  daysLeftSubEl.textContent = `Due ${goal.dueDate.replace(/-/g, ".")} · Locked ${startKey.replace(/-/g, ".")} (${fmtNum(baselineDailyQuota)}/d)`;
+  // カード1: 残り日数
+  daysLeftValEl.textContent = `${evalRes.daysLeftInclToday}日`;
+  if (daysSplitMetaEl) {
+    if (evalRes.paceMode === "weekday_weekend") {
+      const w = evalRes.liveCalendar.weekdays;
+      const e = evalRes.liveCalendar.weekends;
+      daysSplitMetaEl.textContent = `平日 ${w}日・週末 ${e}日`;
+      daysSplitMetaEl.style.display = "inline-block";
+    } else {
+      daysSplitMetaEl.style.display = "none";
+    }
+  }
+  daysLeftSubEl.textContent = `目標 ${dueDisp}・基準固定 ${startDisp}（${baselineSummary}）`;
 
-  reqPaceValEl.textContent = `${fmtNum(dailyTargetFromToday)} chars/day`;
-  reqPaceSubEl.textContent =
-    pace.cph > 0
-      ? `~${formatHHMM(reqSecPerDay)} / day at current speed (${fmtNum(pace.charsPerDay)}/d avg)`
-      : `Current avg: ${fmtNum(pace.charsPerDay)} chars/day`;
+  // カード2: 必要日次ペース（本日起点）
+  if (evalRes.paceMode === "weekday_weekend") {
+    const split = evalRes.liveSplit;
+    const wdSec = pace.cph > 0 ? (split.weekdayTarget / pace.cph) * 3600 : 0;
+    const weSec = pace.cph > 0 ? (split.weekendTarget / pace.cph) * 3600 : 0;
 
-  todayRemValEl.textContent = remTodayAdjusted <= 0 ? "DONE TODAY!" : `${fmtNum(remTodayAdjusted)} chars`;
-  todayBarEl.style.width = `${todayPct}%`;
-  todayRemSubEl.textContent = `Read today: ${fmtNum(charsReadToday)} / ${fmtNum(dailyTargetFromToday)} chars${
-    remTodayAdjusted > 0 && pace.cph > 0 ? ` (~${formatHHMM(remTodaySec)} left)` : ""
-  }`;
+    if (split.fallbackReason === "no_weekends") {
+      reqPaceValEl.innerHTML = `${fmtNum(split.weekdayTarget)} <span class="goal-val-unit">文字/日（平日）</span>`;
+      if (reqPaceTagEl) {
+        reqPaceTagEl.className = "goal-push-tag is-flat";
+        reqPaceTagEl.textContent = "平日のみ";
+        reqPaceTagEl.style.display = "inline-block";
+      }
+      reqPaceSubEl.textContent =
+        pace.cph > 0
+          ? `残りに週末なし・現在速度で 約${formatHHMM(wdSec)}/日`
+          : `残りに週末なし（均等配分）`;
+    } else if (split.fallbackReason === "weekend_only") {
+      reqPaceValEl.innerHTML = `${fmtNum(split.weekendTarget)} <span class="goal-val-unit">文字/日（週末）</span>`;
+      if (reqPaceTagEl) {
+        reqPaceTagEl.className = "goal-push-tag";
+        reqPaceTagEl.textContent = "週末のみ";
+        reqPaceTagEl.style.display = "inline-block";
+      }
+      reqPaceSubEl.textContent =
+        pace.cph > 0
+          ? `残りは週末のみ・現在速度で 約${formatHHMM(weSec)}/日`
+          : `残りは週末のみ`;
+    } else if (split.fallbackReason === "weekday_covers_goal") {
+      reqPaceValEl.innerHTML = `<span class="goal-val-unit">平日</span> ${fmtNum(
+        split.weekdayTarget
+      )}<span class="goal-val-sep">/</span><span class="goal-val-unit">週末</span> ${fmtNum(
+        split.weekendTarget
+      )}`;
+      if (reqPaceTagEl) {
+        reqPaceTagEl.className = "goal-push-tag is-flat";
+        reqPaceTagEl.textContent = "平日ペースで達成可能";
+        reqPaceTagEl.style.display = "inline-block";
+      }
+      reqPaceSubEl.textContent =
+        pace.cph > 0
+          ? `現在速度で 約${formatHHMM(wdSec)}/日・週末の加算不要`
+          : `平日ペースのみで目標達成可能（均等配分）`;
+    } else {
+      reqPaceValEl.innerHTML = `<span class="goal-val-unit">平日</span> ${fmtNum(
+        split.weekdayTarget
+      )}<span class="goal-val-sep">/</span><span class="goal-val-unit">週末</span> ${fmtNum(
+        split.weekendTarget
+      )}`;
+      if (reqPaceTagEl) {
+        reqPaceTagEl.className = "goal-push-tag";
+        reqPaceTagEl.textContent = `週末 +${fmtNum(split.weekendBonus)}文字`;
+        reqPaceTagEl.style.display = "inline-block";
+      }
+      reqPaceSubEl.textContent =
+        pace.cph > 0
+          ? `現在速度で 平日 約${formatHHMM(wdSec)}・週末 約${formatHHMM(weSec)}`
+          : `週末 +${fmtNum(split.weekendBonus)}文字・平均 ${fmtNum(pace.charsPerDay)}文字/日`;
+    }
+  } else {
+    const reqSecPerDay = pace.cph > 0 ? (evalRes.liveFlatTarget / pace.cph) * 3600 : 0;
+    reqPaceValEl.textContent = `${fmtNum(evalRes.liveFlatTarget)} 文字/日`;
+    if (reqPaceTagEl) reqPaceTagEl.style.display = "none";
+    reqPaceSubEl.textContent =
+      pace.cph > 0
+        ? `現在速度で 約${formatHHMM(reqSecPerDay)}/日（平均 ${fmtNum(pace.charsPerDay)}文字/日）`
+        : `現在平均: ${fmtNum(pace.charsPerDay)} 文字/日`;
+  }
 
-  if (isBehindBaseline) {
+  // カード3: 本日の残りノルマ
+  if (todayTypeTagEl) {
+    if (evalRes.paceMode === "weekday_weekend") {
+      const isWeekendPush =
+        evalRes.isTodayWeekend &&
+        (evalRes.liveSplit.weekendBonus > 0 ||
+          evalRes.liveSplit.fallbackReason === "weekend_only");
+      todayTypeTagEl.textContent = evalRes.isTodayWeekend
+        ? isWeekendPush
+          ? "週末強化"
+          : "週末"
+        : "平日";
+      todayTypeTagEl.className = `goal-day-tag${isWeekendPush ? " is-weekend" : ""}`;
+      todayTypeTagEl.style.display = "inline-block";
+    } else {
+      todayTypeTagEl.style.display = "none";
+    }
+  }
+
+  const remTodaySec = pace.cph > 0 ? (evalRes.remTodayAdjusted / pace.cph) * 3600 : 0;
+  todayRemValEl.textContent =
+    evalRes.remTodayAdjusted <= 0 ? "本日達成！" : `${fmtNum(evalRes.remTodayAdjusted)} 文字`;
+  todayBarEl.style.width = `${evalRes.todayPct}%`;
+  todayRemSubEl.textContent = `本日既読: ${fmtNum(charsReadToday)} / ${fmtNum(
+    evalRes.todayQuota
+  )}文字${evalRes.remTodayAdjusted > 0 && pace.cph > 0 ? `（残り約${formatHHMM(remTodaySec)}）` : ""}`;
+
+  // カード4: 1日で軌道修正
+  const catchUpRemSec = pace.cph > 0 ? (evalRes.catchUpRemToday / pace.cph) * 3600 : 0;
+  const todayDayTypeJP = evalRes.isTodayWeekend ? "週末" : "平日";
+  const todayBaselineDisplay = evalRes.useSplitBaseline
+    ? `${todayDayTypeJP} ${fmtNum(evalRes.lockedTodayQuotaEffective)}`
+    : `${fmtNum(evalRes.baselineDailyQuota)}`;
+
+  if (evalRes.isBehindBaseline) {
     catchupCell.classList.add("is-behind");
-    catchupValEl.textContent = `${fmtNum(catchUpRemToday)} chars today`;
-    catchupSubEl.textContent = `Read ${fmtNum(charsReadToday)} / ${fmtNum(catchUpTotalToday)} (${fmtNum(pastBacklog)} backlog + ${fmtNum(baselineDailyQuota)} today)${
-      pace.cph > 0 ? ` · ~${formatHHMM(catchUpRemSec)}` : ""
+    catchupValEl.textContent = `本日 ${fmtNum(evalRes.catchUpRemToday)}文字`;
+    catchupSubEl.textContent = `既読 ${fmtNum(charsReadToday)} / ${fmtNum(
+      evalRes.catchUpTotalToday
+    )}（遅れ ${fmtNum(evalRes.pastBacklog)}＋本日基準 ${todayBaselineDisplay}）${
+      pace.cph > 0 ? `・約${formatHHMM(catchUpRemSec)}` : ""
     }`;
-  } else if (isCaughtUpToday) {
+  } else if (evalRes.isCaughtUpToday) {
     catchupCell.classList.add("is-ontrack");
-    catchupValEl.textContent = "ON TRACK (0 chars)";
-    catchupSubEl.textContent =
-      aheadChars > 50
-        ? `${fmtNum(aheadChars)} chars ahead of ${fmtNum(baselineDailyQuota)}/day baseline`
-        : `Caught up with ${fmtNum(baselineDailyQuota)} chars/day baseline`;
+    catchupValEl.textContent = "順調（残り 0文字）";
+    if (evalRes.useSplitBaseline) {
+      catchupSubEl.textContent =
+        evalRes.aheadChars > 50
+          ? `固定基準（${baselineSummary}）より ${fmtNum(evalRes.aheadChars)}文字先行`
+          : `本日の${todayDayTypeJP}基準（${fmtNum(
+              evalRes.lockedTodayQuotaEffective
+            )}文字）を達成`;
+    } else {
+      catchupSubEl.textContent =
+        evalRes.aheadChars > 50
+          ? `${fmtNum(evalRes.baselineDailyQuota)}文字/日の基準より ${fmtNum(
+              evalRes.aheadChars
+            )}文字先行`
+          : `${fmtNum(evalRes.baselineDailyQuota)}文字/日の基準を達成`;
+    }
   } else {
     catchupCell.classList.add("is-ontrack");
-    catchupValEl.textContent = `${fmtNum(catchUpRemToday)} chars today`;
-    catchupSubEl.textContent = `No past backlog · Finish today's ${fmtNum(baselineDailyQuota)} quota${
-      pace.cph > 0 ? ` (~${formatHHMM(catchUpRemSec)} left)` : ""
-    }`;
+    catchupValEl.textContent = `本日 ${fmtNum(evalRes.catchUpRemToday)}文字`;
+    if (evalRes.useSplitBaseline) {
+      if (evalRes.pastBacklog < -50) {
+        catchupSubEl.textContent = `${fmtNum(
+          Math.abs(evalRes.pastBacklog)
+        )}文字先行・本日${todayDayTypeJP}基準 ${fmtNum(
+          evalRes.lockedTodayQuotaEffective
+        )}文字のうち ${fmtNum(evalRes.catchUpTotalToday)}文字${
+          pace.cph > 0 ? `（残り約${formatHHMM(catchUpRemSec)}）` : ""
+        }`;
+      } else {
+        catchupSubEl.textContent = `遅れなし・本日の${todayDayTypeJP}基準 ${fmtNum(
+          evalRes.lockedTodayQuotaEffective
+        )}文字を完了${
+          pace.cph > 0 ? `（残り約${formatHHMM(catchUpRemSec)}）` : ""
+        }`;
+      }
+    } else {
+      catchupSubEl.textContent = `遅れなし・本日の基準 ${fmtNum(
+        evalRes.baselineDailyQuota
+      )}文字を完了${pace.cph > 0 ? `（残り約${formatHHMM(catchUpRemSec)}）` : ""}`;
+    }
   }
 }
 
@@ -548,20 +1297,21 @@ function renderSeriesTable(pace) {
     const daysRem = pace.charsPerDay > 0 ? s.remainingChars / pace.charsPerDay : 0;
     const finishStr =
       s.remainingChars === 0
-        ? "COMPLETED"
+        ? "読了"
         : pace.charsPerDay > 0
-        ? `${formatDateEditorial(new Date(nowMs + daysRem * 86400 * 1000))} (${fmtDec(daysRem, 1)}d)`
+        ? `${formatDateEditorial(new Date(nowMs + daysRem * 86400 * 1000))}（${fmtDec(daysRem, 1)}日）`
         : "—";
 
+    const displayName = localizeSeriesLabel(s.name, s.slug);
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td class="series-name-cell" data-slug="${s.slug}">
-        ${s.name}
+        ${displayName}
         <span class="series-sub-tag">[${s.shelf}]</span>
       </td>
       <td class="center">
         <strong>${s.completedBooks}</strong> / ${s.totalBooks}
-        ${s.inProgressBooks > 0 ? `<span style="color:var(--crimson);font-size:11px"> (+${s.inProgressBooks})</span>` : ""}
+        ${s.inProgressBooks > 0 ? `<span style="color:var(--crimson);font-size:12px"> (+${s.inProgressBooks})</span>` : ""}
       </td>
       <td class="num">${fmtNum(s.readChars)}</td>
       <td class="num">${fmtNum(s.totalChars)}</td>
@@ -571,7 +1321,7 @@ function renderSeriesTable(pace) {
           <div class="sharp-bar" style="flex:1;height:10px;">
             <div class="sharp-bar-fill" style="width:${Math.min(100, s.progressPct)}%"></div>
           </div>
-          <span class="num" style="min-width:48px;font-weight:700;font-size:12px;">${fmtDec(s.progressPct, 2)}%</span>
+          <span class="num" style="min-width:52px;font-weight:700;font-size:13px;">${fmtDec(s.progressPct, 2)}%</span>
         </div>
       </td>
       <td class="num">${formatHHMM(secRem)}</td>
@@ -593,12 +1343,12 @@ function renderSeriesTable(pace) {
   const totDays = pace.charsPerDay > 0 ? ov.remainingChars / pace.charsPerDay : 0;
   const totFinish =
     pace.charsPerDay > 0
-      ? `${formatDateEditorial(new Date(nowMs + totDays * 86400 * 1000))} (${fmtDec(totDays, 1)}d)`
+      ? `${formatDateEditorial(new Date(nowMs + totDays * 86400 * 1000))}（${fmtDec(totDays, 1)}日）`
       : "—";
 
   tfoot.innerHTML = `
     <tr>
-      <td>TOTAL / 全シリーズ合計</td>
+      <td>全シリーズ合計</td>
       <td class="center">${ov.completedBooks} / ${ov.totalBooks}</td>
       <td class="num">${fmtNum(ov.readChars)}</td>
       <td class="num">${fmtNum(ov.totalChars)}</td>
@@ -608,7 +1358,7 @@ function renderSeriesTable(pace) {
           <div class="sharp-bar" style="flex:1;height:10px;">
             <div class="sharp-bar-fill" style="width:${Math.min(100, ov.progressPct)}%"></div>
           </div>
-          <span class="num" style="min-width:48px;font-weight:700;font-size:12px;">${fmtDec(ov.progressPct, 2)}%</span>
+          <span class="num" style="min-width:52px;font-weight:700;font-size:13px;">${fmtDec(ov.progressPct, 2)}%</span>
         </div>
       </td>
       <td class="num">${formatHHMM(totSec)}</td>
@@ -723,21 +1473,21 @@ function renderMilestone(pace) {
   const nowMs = stateData.generatedAt || Date.now();
   const finishStr =
     remChars === 0
-      ? "COMPLETED"
+      ? "読了"
       : pace.charsPerDay > 0
       ? formatDateEditorial(new Date(nowMs + daysLeft * 86400 * 1000))
       : "—";
 
   document.getElementById("msRemChars").textContent = `${fmtNum(remChars)}`;
   document.getElementById("msActiveHours").textContent = formatHHMM(activeSec);
-  document.getElementById("msDaysLeft").textContent = `${fmtDec(daysLeft, 1)} days`;
+  document.getElementById("msDaysLeft").textContent = `${fmtDec(daysLeft, 1)}日`;
   document.getElementById("msFinishDate").textContent = finishStr;
 
   document.getElementById("msProgressBar").style.width = `${Math.min(100, pct)}%`;
   document.getElementById("msProgressLabel").textContent =
-    `${fmtNum(readChars)} / ${fmtNum(totalChars)} CHARS READ (${fmtDec(pct, 1)}%)`;
+    `${fmtNum(readChars)} / ${fmtNum(totalChars)}文字 既読（${fmtDec(pct, 1)}%）`;
   document.getElementById("msBooksCountLabel").textContent =
-    `${selectedBooks.length} VOLUMES IN CHECKLIST`;
+    `課題登録：${selectedBooks.length}冊`;
 
   const tbody = document.getElementById("milestoneTableBody");
   tbody.innerHTML = "";
@@ -749,13 +1499,13 @@ function renderMilestone(pace) {
     const estSec = pace.cph > 0 ? (b.remainingChars / pace.cph) * 3600 : 0;
     const statusText =
       b.status === "completed"
-        ? "DONE"
+        ? "読了"
         : b.status === "in_progress"
         ? `${fmtDec(b.progressPct, 1)}%`
-        : "UNREAD";
+        : "未読";
 
     tr.innerHTML = `
-      <td class="center drag-cell" title="Drag to reorder">
+      <td class="center drag-cell" title="ドラッグして並び替え">
         <span class="drag-grip">⠿</span><span class="row-num">${String(idx + 1).padStart(2, "0")}</span>
       </td>
       <td class="series-name-cell">${shortBookTitle(b.title)}</td>
@@ -766,7 +1516,7 @@ function renderMilestone(pace) {
       <td class="num"><strong>${fmtNum(b.remainingChars)}</strong></td>
       <td class="num">${formatHHMM(estSec)}</td>
       <td class="center">
-        <button class="tbl-remove-btn" data-stem="${b.stem}">REMOVE</button>
+        <button class="tbl-remove-btn" data-stem="${b.stem}">解除</button>
       </td>
     `;
     tr.querySelector(".series-name-cell").onclick = () => {
@@ -827,10 +1577,10 @@ function renderHeatmap() {
       const inRange = cursor >= startDate && cursor <= endDate;
       const month = cursor.getMonth();
       if (inRange && dow === 0 && month !== lastMonth) {
-        monthLabels.push({ weekIdx, text: `${MONTH_NAMES[month]} '${String(cursor.getFullYear()).slice(2)}` });
+        monthLabels.push({ weekIdx, text: `${String(cursor.getFullYear()).slice(2)}年${MONTH_NAMES[month]}` });
         lastMonth = month;
       } else if (inRange && weekIdx === 0 && lastMonth === -1) {
-        monthLabels.push({ weekIdx: 0, text: `${MONTH_NAMES[month]} '${String(cursor.getFullYear()).slice(2)}` });
+        monthLabels.push({ weekIdx: 0, text: `${String(cursor.getFullYear()).slice(2)}年${MONTH_NAMES[month]}` });
         lastMonth = month;
       }
 
@@ -847,7 +1597,7 @@ function renderHeatmap() {
 
   const totalSpanDays = Math.round((endDate - startDate) / (86400 * 1000)) + 1;
   document.getElementById("heatmapSummaryLabel").textContent =
-    `${dailyDetailsMap.size} ACTIVE DAYS / ${totalSpanDays} TOTAL DAYS`;
+    `読書日数 ${dailyDetailsMap.size}日 / 全${totalSpanDays}日間`;
 
   const monthsRow = document.createElement("div");
   monthsRow.className = "hm-months-row";
@@ -895,8 +1645,8 @@ function renderHeatmap() {
         const dispDate = cell.dKey.replace(/-/g, ".");
         tile.title =
           chars > 0
-            ? `${dispDate} — ${fmtNum(chars)} chars · ${formatHHMM(sec)} · ${fmtNum(cph)} chars/hr`
-            : `${dispDate} — No reading logged`;
+            ? `${dispDate} — ${fmtNum(chars)}文字・${formatHHMM(sec)}・${fmtNum(cph)}文字/時`
+            : `${dispDate} — 読書記録なし`;
 
         tile.onclick = () => {
           selectedHeatmapDate = cell.dKey;
@@ -921,7 +1671,7 @@ function renderHeatmap() {
 function renderDayInspector(dateKey) {
   const dObj = new Date(dateKey + "T12:00:00");
   const dow = WEEKDAY_NAMES[dObj.getDay()];
-  const dispDate = `${dateKey.replace(/-/g, ".")} (${dow})`;
+  const dispDate = `${dateKey.replace(/-/g, ".")}（${dow}）`;
 
   const dayData = dailyDetailsMap.get(dateKey);
   const totalChars = dayData ? dayData.totalChars : 0;
@@ -930,16 +1680,16 @@ function renderDayInspector(dateKey) {
   const sessCount = dayData ? dayData.sessionCount : 0;
 
   document.getElementById("inspDateTitle").textContent = dispDate;
-  document.getElementById("inspTotalChars").textContent = `${fmtNum(totalChars)} chars`;
+  document.getElementById("inspTotalChars").textContent = `${fmtNum(totalChars)}文字`;
   document.getElementById("inspTotalTime").textContent = formatHHMM(totalSec);
-  document.getElementById("inspSpeed").textContent = `${fmtNum(cph)} chars/hr`;
-  document.getElementById("inspSessions").textContent = `${sessCount}`;
+  document.getElementById("inspSpeed").textContent = `${fmtNum(cph)}文字/時`;
+  document.getElementById("inspSessions").textContent = `${sessCount}回`;
 
   const wrap = document.getElementById("inspBooksWrap");
   wrap.innerHTML = "";
 
   if (!dayData || dayData.booksMap.size === 0) {
-    wrap.innerHTML = `<div class="day-empty-msg">No reading sessions recorded on ${dispDate}.</div>`;
+    wrap.innerHTML = `<div class="day-empty-msg">${dispDate} の読書セッションは記録されていません。</div>`;
     return;
   }
 
@@ -957,16 +1707,16 @@ function renderDayInspector(dateKey) {
 
     const card = document.createElement("div");
     card.className = "day-book-card";
-    card.title = "Click to inspect this volume in Library";
+    card.title = "クリックして書庫で詳細を表示";
     card.innerHTML = `
       <img class="day-book-thumb" src="${coverUrl}" alt="${b.title}" loading="lazy" onerror="this.style.opacity='0.1'" />
       <div class="day-book-meta">
         <div class="day-book-title" title="${b.title}">${shortBookTitle(b.title)}</div>
         <div class="day-book-stats">
-          <span>Read: <strong>${fmtNum(b.chars)} chars</strong></span>
-          <span>Time: <strong>${formatHHMM(b.sec)}</strong></span>
-          <span>Speed: <strong>${fmtNum(bookCph)} c/hr</strong></span>
-          <span>Share: <strong>${fmtDec(bookPct, 1)}%</strong></span>
+          <span>既読: <strong>${fmtNum(b.chars)}文字</strong></span>
+          <span>時間: <strong>${formatHHMM(b.sec)}</strong></span>
+          <span>速度: <strong>${fmtNum(bookCph)}文字/時</strong></span>
+          <span>割合: <strong>${fmtDec(bookPct, 1)}%</strong></span>
         </div>
       </div>
     `;
@@ -1024,7 +1774,7 @@ function drawCumulativeChart() {
 
   ctx.strokeStyle = "#e2dde9";
   ctx.fillStyle = "#767087";
-  ctx.font = "11px sans-serif";
+  ctx.font = '12px "Noto Sans JP", sans-serif';
   ctx.textAlign = "right";
 
   for (let i = 0; i <= 4; i++) {
@@ -1034,7 +1784,7 @@ function drawCumulativeChart() {
     ctx.moveTo(padL, y);
     ctx.lineTo(W - padR, y);
     ctx.stroke();
-    ctx.fillText(`${(val / 1e6).toFixed(1)}M`, padL - 8, y + 4);
+    ctx.fillText(formatCharsShortJP(val), padL - 8, y + 4);
   }
 
   const xFor = (ts) =>
@@ -1107,7 +1857,7 @@ function drawDailyChart() {
 
   ctx.strokeStyle = "#e2dde9";
   ctx.fillStyle = "#767087";
-  ctx.font = "11px sans-serif";
+  ctx.font = '12px "Noto Sans JP", sans-serif';
   ctx.textAlign = "right";
 
   for (let i = 0; i <= 3; i++) {
@@ -1117,7 +1867,7 @@ function drawDailyChart() {
     ctx.moveTo(padL, y);
     ctx.lineTo(W - padR, y);
     ctx.stroke();
-    ctx.fillText(`${Math.round(val / 1000)}k`, padL - 6, y + 4);
+    ctx.fillText(formatCharsShortJP(val), padL - 6, y + 4);
   }
 
   const barGap = 3;
@@ -1160,7 +1910,7 @@ function renderSeriesFilterStrip() {
   const allBtn = document.createElement("button");
   allBtn.className = `strip-btn${activeSeriesFilter === "all" ? " active" : ""}`;
   allBtn.dataset.series = "all";
-  allBtn.textContent = "ALL";
+  allBtn.textContent = "すべて";
   allBtn.onclick = () => {
     activeSeriesFilter = "all";
     updateFilterButtons();
@@ -1172,7 +1922,7 @@ function renderSeriesFilterStrip() {
     const btn = document.createElement("button");
     btn.className = `strip-btn${activeSeriesFilter === s.slug ? " active" : ""}`;
     btn.dataset.series = s.slug;
-    btn.textContent = s.filterLabel || s.name.toUpperCase();
+    btn.textContent = localizeSeriesLabel(s.filterLabel || s.name, s.slug);
     btn.onclick = () => {
       activeSeriesFilter = s.slug;
       updateFilterButtons();
@@ -1214,10 +1964,10 @@ function renderBookshelf() {
     const coverUrl = getCoverUrl(b.stem, b.generation, b.coverFile);
     const ribbonText =
       b.status === "completed"
-        ? "COMPLETED"
+        ? "読了"
         : b.status === "in_progress"
-        ? `READING ${fmtDec(b.progressPct, 0)}%`
-        : "UNREAD";
+        ? `読書中 ${fmtDec(b.progressPct, 0)}%`
+        : "未読";
 
     item.innerHTML = `
       <div class="volume-cover-wrap">
@@ -1235,7 +1985,7 @@ function renderBookshelf() {
         </div>
         <div class="volume-actions">
           <button class="vol-btn ${inMilestone ? "in-queue" : ""}">
-            ${inMilestone ? "◆ IN CHECKLIST" : "+ CHECKLIST"}
+            ${inMilestone ? "◆ 課題登録済み" : "＋ 課題に追加"}
           </button>
         </div>
       </div>
@@ -1274,22 +2024,22 @@ function renderBookInspector() {
   badge.className = `vol-ribbon bi-status-pill ${b.status}`;
   badge.textContent =
     b.status === "completed"
-      ? "COMPLETED"
+      ? "読了"
       : b.status === "in_progress"
-      ? `READING ${fmtDec(b.progressPct, 1)}%`
-      : "UNREAD";
+      ? `読書中 ${fmtDec(b.progressPct, 1)}%`
+      : "未読";
 
   const bar = document.getElementById("biProgressBar");
   bar.className = `sharp-bar-fill ${b.status === "in_progress" ? "crimson-fill" : ""}`;
   bar.style.width = `${Math.min(100, b.progressPct)}%`;
 
   document.getElementById("biCharsLabel").textContent =
-    `${fmtNum(b.readChars)} / ${fmtNum(b.totalChars)} chars`;
+    `${fmtNum(b.readChars)} / ${fmtNum(b.totalChars)}文字`;
   document.getElementById("biPctLabel").textContent = `${fmtDec(b.progressPct, 2)}%`;
 
   const clBtn = document.getElementById("biChecklistBtn");
   clBtn.className = `vol-btn bi-checklist-btn ${inMilestone ? "in-queue" : ""}`;
-  clBtn.textContent = inMilestone ? "◆ IN TARGET CHECKLIST" : "+ ADD TO TARGET CHECKLIST";
+  clBtn.textContent = inMilestone ? "◆ 課題リストに登録済み" : "＋ 課題リストに追加";
   clBtn.onclick = () => toggleMilestoneStem(b.stem);
 
   const bookCph =
@@ -1305,7 +2055,7 @@ function renderBookInspector() {
 
   document.getElementById("biActiveTime").textContent = formatHHMM(b.readingTimeSec);
   document.getElementById("biAvgSpeed").textContent =
-    bookCph > 0 ? `${fmtNum(bookCph)} c/hr` : "—";
+    bookCph > 0 ? `${fmtNum(bookCph)} 文字/時` : "—";
   document.getElementById("biFirstStarted").textContent = b.firstStartedAt
     ? formatDateEditorial(new Date(b.firstStartedAt))
     : "—";
@@ -1314,18 +2064,18 @@ function renderBookInspector() {
     : "—";
   document.getElementById("biRemChars").textContent = fmtNum(b.remainingChars);
   document.getElementById("biEstTimeLeft").textContent =
-    b.remainingChars === 0 ? "DONE" : estRemSec > 0 ? formatHHMM(estRemSec) : "—";
+    b.remainingChars === 0 ? "読了" : estRemSec > 0 ? formatHHMM(estRemSec) : "—";
 
   const sessions = (bookSessionsMap.get(b.stem) || [])
     .slice()
     .sort((a, b2) => b2.endedAt - a.endedAt);
 
-  document.getElementById("biSessionCountLabel").textContent = `${sessions.length} SESSIONS`;
+  document.getElementById("biSessionCountLabel").textContent = `${sessions.length}件`;
   const listEl = document.getElementById("biSessionList");
   listEl.innerHTML = "";
 
   if (sessions.length === 0) {
-    listEl.innerHTML = `<div class="day-empty-msg">No reading sessions logged for this volume yet.</div>`;
+    listEl.innerHTML = `<div class="day-empty-msg">この巻の読書セッションはまだ記録されていません。</div>`;
     return;
   }
 
@@ -1335,7 +2085,7 @@ function renderBookInspector() {
     row.className = "bi-session-item";
     row.innerHTML = `
       <strong>${dt}</strong>
-      <span>${fmtNum(s.charactersRead)} chars</span>
+      <span>${fmtNum(s.charactersRead)}文字</span>
       <span style="color:var(--ink-muted);">${formatHHMM(s.readingTime)}</span>
     `;
     listEl.appendChild(row);
@@ -1358,7 +2108,7 @@ function openSettingsModal() {
 
   document.getElementById("cfgHoshiDirInput").value = cfg.hoshiReaderDir || "";
   document.getElementById("cfgDiscoveredHint").textContent =
-    `Currently resolved state path: ${stateData.stateDir}`;
+    `現在の参照先：${stateData.stateDir}`;
 
   const activeShelfSet = new Set((cfg.shelves || []).map((s) => s.shelf));
   const allShelves = Array.from(
@@ -1394,7 +2144,7 @@ async function saveSettingsFromModal() {
   );
 
   if (checkedBoxes.length === 0) {
-    alert("Please keep at least one shelf enabled.");
+    alert("本棚は1つ以上選択してください。");
     return;
   }
 
@@ -1415,7 +2165,7 @@ async function saveSettingsFromModal() {
       slug: `shelf_${idx + 1}`,
       name: shelfKey,
       categoryLabel: shelfKey,
-      filterLabel: shelfKey.toUpperCase(),
+      filterLabel: shelfKey,
     };
   });
 
@@ -1452,11 +2202,20 @@ function renderAll() {
 
 async function fetchData() {
   const btn = document.getElementById("refreshBtn");
-  btn.textContent = "LOADING...";
+  if (!btn || !window.__TAURI__ || !window.__TAURI__.core) return;
+  btn.textContent = "読込中...";
   try {
-    stateData = await window.__TAURI__.core.invoke("get_rezero_data");
+    const incoming = await window.__TAURI__.core.invoke("get_rezero_data");
+    const weekdayInput = document.getElementById("goalWeekdayBaseInput");
+    const editingWeekday =
+      weekdayInput && (document.activeElement === weekdayInput || weekdayBaseSaveTimer !== null);
+    if (editingWeekday && incoming && incoming.config && incoming.config.deadlineGoal) {
+      incoming.config.deadlineGoal.paceMode = uiGoalPaceMode;
+      incoming.config.deadlineGoal.weekdayBaseTarget = uiGoalWeekdayBaseTarget;
+    }
+    stateData = incoming;
     if (stateData.checklist) {
-      milestoneName = stateData.checklist.name || "Road to Volume 21";
+      milestoneName = stateData.checklist.name || DEFAULT_MILESTONE_NAME;
       document.getElementById("milestoneNameInput").value = milestoneName;
       milestoneStems = new Set(stateData.checklist.stems || []);
     }
@@ -1464,11 +2223,37 @@ async function fetchData() {
   } catch (e) {
     console.error("Error loading data:", e);
   } finally {
-    btn.textContent = "RELOAD";
+    btn.textContent = "再読込";
   }
 }
 
+const GoalSchedule = {
+  DEFAULT_WEEKDAY_BASE_TARGET,
+  parseDateKeyToUtcDayNum,
+  utcDayNumToDateKey,
+  addDaysToDateKey,
+  dayNumToDow,
+  isWeekendDateKey,
+  countCalendarDays,
+  computeSplitPaceTargets,
+  getQuotaForDate,
+  sumLockedQuotaBeforeDate,
+  buildLockedDeadlineGoal,
+  evaluateDeadlineGoal,
+  formatLockedBaselineSummary,
+};
+
+if (typeof globalThis !== "undefined") {
+  globalThis.GoalSchedule = GoalSchedule;
+}
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = GoalSchedule;
+}
+
+if (typeof document !== "undefined") {
 document.addEventListener("DOMContentLoaded", () => {
+  if (!document.getElementById("sidebarNav")) return;
+
   // Window Controls (Frameless Titlebar)
   if (window.__TAURI__ && window.__TAURI__.window) {
     const appWindow = window.__TAURI__.window.getCurrentWindow();
@@ -1488,7 +2273,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderAll();
   });
 
-  // Target Finish Due Date Controls
+  // Target Finish Due Date & Schedule Mode Controls
   document.getElementById("goalDueDateInput").addEventListener("change", (e) => {
     if (e.target.value) {
       setDeadlineGoal(e.target.value);
@@ -1501,6 +2286,22 @@ document.addEventListener("DOMContentLoaded", () => {
     if (val) setDeadlineGoal(val);
   });
   document.getElementById("clearGoalBtn").addEventListener("click", clearDeadlineGoal);
+
+  document.querySelectorAll("#goalPaceModeToggle .goal-mode-btn").forEach((btn) => {
+    btn.addEventListener("click", () => setGoalPaceMode(btn.dataset.mode));
+  });
+  const weekdayBaseInput = document.getElementById("goalWeekdayBaseInput");
+  if (weekdayBaseInput) {
+    weekdayBaseInput.addEventListener("input", (e) => {
+      handleGoalWeekdayBaseChange(e.target.value, { commit: false });
+    });
+    weekdayBaseInput.addEventListener("change", (e) => {
+      handleGoalWeekdayBaseChange(e.target.value, { commit: true });
+    });
+    weekdayBaseInput.addEventListener("blur", (e) => {
+      handleGoalWeekdayBaseChange(e.target.value, { commit: true });
+    });
+  }
 
   // Reload & Settings Modal
   document.getElementById("refreshBtn").addEventListener("click", fetchData);
@@ -1515,7 +2316,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Target Milestone Name Input
   document.getElementById("milestoneNameInput").addEventListener("change", (e) => {
-    milestoneName = e.target.value.trim() || "Road to Volume 21";
+    milestoneName = e.target.value.trim() || DEFAULT_MILESTONE_NAME;
     saveChecklist();
   });
 
@@ -1578,3 +2379,4 @@ document.addEventListener("DOMContentLoaded", () => {
   initChecklistDragAndDrop();
   fetchData();
 });
+}

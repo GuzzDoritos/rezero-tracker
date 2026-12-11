@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Goal Schedule Unit Tests</title>
+</head>
+<body>
+  <pre id="test-output">Running...</pre>
+  <script src="../app.js"></script>
+  <script src="./goal-schedule.test.js"></script>
+  <script>
+    (function () {
+      const report = window.__GOAL_TEST_REPORT__;
+      const out = document.getElementById("test-output");
+      if (!report) {
+        out.textContent = "ERROR: Test report missing";
+        out.dataset.status = "fail";
+        return;
+      }
+      const lines = report.results.map(
+        (r) => `${r.ok ? "PASS" : "FAIL"}: ${r.name}${r.ok ? "" : " -> " + r.error}`
+      );
+      lines.push("");
+      lines.push(`SUMMARY: ${report.passed}/${report.total} passed`);
+      out.textContent = lines.join("\n");
+      out.dataset.status = report.failed.length === 0 ? "pass" : "fail";
+    })();
+  </script>
+</body>
+</html>

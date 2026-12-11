@@ -3,67 +3,67 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Re:ゼロから始める異世界生活 — READING ARCHIVE</title>
+  <title>Re:ゼロから始める異世界生活 — 読書記録</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- 1. Custom Frameless Window Titlebar -->
+  <!-- 1. カスタムタイトルバー -->
   <header class="titlebar" data-tauri-drag-region>
     <div class="titlebar-brand-group" data-tauri-drag-region>
       <span class="brand-emblem" data-tauri-drag-region></span>
       <span class="brand-jp" data-tauri-drag-region>Re:ゼロから始める異世界生活</span>
       <span class="brand-divider" data-tauri-drag-region>｜</span>
-      <span class="brand-en" data-tauri-drag-region>READING ARCHIVE</span>
+      <span class="brand-en" data-tauri-drag-region>読書記録</span>
     </div>
 
     <div class="titlebar-right">
       <div class="titlebar-actions">
-        <button id="openSettingsBtn" class="tb-action-btn" title="Configure Hoshi Reader Path & Shelves">
-          &#9881; SETTINGS
+        <button id="openSettingsBtn" class="tb-action-btn" title="Hoshi Readerのフォルダと本棚を設定">
+          &#9881; 設定
         </button>
-        <button id="refreshBtn" class="tb-action-btn primary" title="Reload Archive Data (F5)">
-          RELOAD
+        <button id="refreshBtn" class="tb-action-btn primary" title="データを再読込 (F5)">
+          再読込
         </button>
       </div>
 
       <div class="win-controls">
-        <button id="winMinBtn" class="win-btn" title="Minimize">&#8212;</button>
-        <button id="winMaxBtn" class="win-btn" title="Maximize / Restore">&#9633;</button>
-        <button id="winCloseBtn" class="win-btn close" title="Close">&#10005;</button>
+        <button id="winMinBtn" class="win-btn" title="最小化">&#8212;</button>
+        <button id="winMaxBtn" class="win-btn" title="最大化 / 元に戻す">&#9633;</button>
+        <button id="winCloseBtn" class="win-btn close" title="閉じる">&#10005;</button>
       </div>
     </div>
   </header>
 
-  <!-- 2. Main Desktop App Shell (Left Sidebar + Active Workspace) -->
+  <!-- 2. メインデスクトップシェル（左サイドバー + 作業エリア） -->
   <div class="app-shell">
-    <!-- Left Navigation Sidebar -->
+    <!-- 左ナビゲーションサイドバー -->
     <aside class="sidebar">
       <div class="sidebar-top">
         <nav class="sidebar-nav" id="sidebarNav">
           <button class="nav-item active" data-view="dashboard">
-            <span class="nav-item-text">◆ DASHBOARD</span>
+            <span class="nav-item-text">◆ 総合進捗</span>
             <span class="nav-kbd">1</span>
           </button>
           <button class="nav-item" data-view="checklist">
-            <span class="nav-item-text">◆ CHECKLIST <span id="navChecklistCount" class="nav-count"></span></span>
+            <span class="nav-item-text">◆ 課題一覧 <span id="navChecklistCount" class="nav-count"></span></span>
             <span class="nav-kbd">2</span>
           </button>
           <button class="nav-item" data-view="analytics">
-            <span class="nav-item-text">◆ ANALYTICS</span>
+            <span class="nav-item-text">◆ 読書分析</span>
             <span class="nav-kbd">3</span>
           </button>
           <button class="nav-item" data-view="library">
-            <span class="nav-item-text">◆ LIBRARY <span id="navLibraryCount" class="nav-count"></span></span>
+            <span class="nav-item-text">◆ 書庫 <span id="navLibraryCount" class="nav-count"></span></span>
             <span class="nav-kbd">4</span>
           </button>
         </nav>
 
-        <!-- Pinned "Now Reading" Mini-Card -->
-        <div class="now-reading-card" id="nowReadingCard" title="Click to inspect in Library">
-          <div class="nr-eyebrow" id="nrEyebrow">NOW READING</div>
+        <!-- 現在読書中ミニカード -->
+        <div class="now-reading-card" id="nowReadingCard" title="クリックして書庫で詳細を表示">
+          <div class="nr-eyebrow" id="nrEyebrow">現在読書中</div>
           <div class="nr-body">
             <img id="nrCover" class="nr-cover" alt="" onload="this.style.display='block'" onerror="this.style.display='none'" />
             <div class="nr-info">
@@ -82,39 +82,39 @@
 
       <div class="sidebar-bottom">
         <div class="pace-selector-box">
-          <label for="paceWindow" class="sidebar-section-label" style="padding:0;">PACE WINDOW</label>
+          <label for="paceWindow" class="sidebar-section-label" style="padding:0;">集計期間</label>
           <select id="paceWindow" class="flat-select">
-            <option value="7">7 DAYS</option>
-            <option value="14">14 DAYS</option>
-            <option value="30" selected>30 DAYS</option>
-            <option value="90">90 DAYS</option>
-            <option value="all">ALL TIME</option>
+            <option value="7">7日間</option>
+            <option value="14">14日間</option>
+            <option value="30" selected>30日間</option>
+            <option value="90">90日間</option>
+            <option value="all">全期間</option>
           </select>
         </div>
       </div>
     </aside>
 
-    <!-- Main Workspace (Instant View Switching) -->
+    <!-- メインワークスペース -->
     <main class="workspace">
-      <!-- VIEW 1: DASHBOARD (Overview + Series Breakdown) -->
+      <!-- 画面1: 総合進捗 -->
       <section class="view-pane active" id="view-dashboard">
         <div class="view-heading-bar">
           <div>
-            <span class="view-title-en">DASHBOARD</span>
+            <span class="view-title-en">総合進捗</span>
             <span class="view-title-jp">◆ 総合読書進捗・シリーズ別概要 ◆</span>
           </div>
-          <span class="view-subtitle-hint">Click any series row below to inspect its volumes in Library</span>
+          <span class="view-subtitle-hint">シリーズ行をクリックすると書庫で該当巻を表示します</span>
         </div>
 
         <div class="overview-frame">
           <div class="overview-primary">
             <div class="ov-top-row">
               <div>
-                <div class="ov-caption">TOTAL COMPLETION RATE</div>
+                <div class="ov-caption">総合読了率</div>
                 <div class="ov-giant-num" id="overallPctText">--%</div>
               </div>
               <div class="ov-books-box">
-                <span class="ov-caption">VOLUMES COMPLETED</span>
+                <span class="ov-caption">読了巻数</span>
                 <div class="ov-books-num" id="overallBooksPill">-- / --</div>
               </div>
             </div>
@@ -125,91 +125,126 @@
 
             <div class="ov-metrics-table">
               <div class="ov-cell">
-                <span class="cell-label">READ CHARACTERS / 既読文字数</span>
+                <span class="cell-label">既読文字数</span>
                 <strong class="cell-val" id="overallReadChars">--</strong>
               </div>
               <div class="ov-cell">
-                <span class="cell-label">REMAINING / 残り文字数</span>
+                <span class="cell-label">残り文字数</span>
                 <strong class="cell-val" id="overallRemChars">--</strong>
               </div>
               <div class="ov-cell">
-                <span class="cell-label">TOTAL / 総文字数</span>
+                <span class="cell-label">総文字数</span>
                 <strong class="cell-val" id="overallTotalChars">--</strong>
               </div>
               <div class="ov-cell">
-                <span class="cell-label">TIME LOGGED / 累計読書時間</span>
+                <span class="cell-label">累計読書時間</span>
                 <strong class="cell-val" id="overallTimeLogged">--</strong>
               </div>
             </div>
           </div>
 
           <div class="overview-pace">
-            <div class="pace-header" id="paceCardEyebrow">RECORDED PACE — 30 DAYS</div>
+            <div class="pace-header" id="paceCardEyebrow">読書ペース — 30日間</div>
             <div class="pace-main-stat">
               <span class="pace-num" id="paceCharsPerDay">--</span>
-              <span class="pace-unit">文字 / 日 (chars/day)</span>
+              <span class="pace-unit">文字 / 日</span>
             </div>
             <dl class="pace-dl">
               <div class="pace-dl-row">
-                <dt>読書速度 (Speed)</dt>
-                <dd id="paceCharsPerHour">-- chars/hr</dd>
+                <dt>読書速度</dt>
+                <dd id="paceCharsPerHour">-- 文字/時</dd>
               </div>
               <div class="pace-dl-row">
-                <dt>1日平均時間 (Daily Time)</dt>
-                <dd id="paceHoursPerDay">-- hrs/day</dd>
+                <dt>1日平均時間</dt>
+                <dd id="paceHoursPerDay">-- / 日</dd>
               </div>
               <div class="pace-dl-row">
                 <dt>全巻読了に必要な時間</dt>
                 <dd id="overallTimeRemaining">--</dd>
               </div>
               <div class="pace-dl-row highlight-row">
-                <dt>全巻読了予定日 (Est. Finish)</dt>
+                <dt>全巻読了予定日</dt>
                 <dd id="overallFinishDate">--</dd>
               </div>
             </dl>
           </div>
         </div>
 
-        <!-- Target Finish Due Date & Catch-Up Tracker -->
+        <!-- 目標読了日・軌道修正トラッカー -->
         <div class="goal-frame" id="goalFrame">
           <div class="goal-header-bar">
             <div class="goal-title-group">
-              <span class="goal-eyebrow">TARGET FINISH GOAL</span>
-              <span class="goal-title-jp">◆ 目標読了日・軌道修正トラッカー ◆</span>
-              <span class="goal-status-badge" id="goalStatusBadge">NO DUE DATE SET</span>
+              <span class="goal-eyebrow">目標読了日</span>
+              <span class="goal-title-jp">◆ 軌道修正トラッカー ◆</span>
+              <span class="goal-status-badge" id="goalStatusBadge">目標日未設定</span>
             </div>
 
             <div class="goal-controls">
-              <label class="goal-input-label" for="goalDueDateInput">TARGET DUE DATE</label>
+              <label class="goal-input-label" for="goalDueDateInput">目標読了日</label>
               <input type="date" id="goalDueDateInput" class="goal-date-input" />
-              <button id="resetGoalBaselineBtn" class="goal-action-btn" title="Re-lock baseline schedule starting from today" style="display: none;">
-                RE-LOCK BASELINE
+              <button id="resetGoalBaselineBtn" class="goal-action-btn" title="本日の残り文字数から基準スケジュールを再固定" style="display: none;">
+                基準を再固定
               </button>
-              <button id="clearGoalBtn" class="goal-action-btn" title="Clear target due date" style="display: none;">
-                CLEAR
+              <button id="clearGoalBtn" class="goal-action-btn" title="目標読了日を解除" style="display: none;">
+                解除
               </button>
             </div>
           </div>
 
+          <div class="goal-schedule-bar" id="goalScheduleBar">
+            <div class="goal-schedule-left">
+              <span class="goal-input-label">配分モード</span>
+              <div class="goal-mode-toggle" id="goalPaceModeToggle" role="group" aria-label="配分モード">
+                <button type="button" class="goal-mode-btn active" data-mode="flat">毎日均等</button>
+                <button type="button" class="goal-mode-btn" data-mode="weekday_weekend">平日基準＋週末強化</button>
+              </div>
+
+              <div class="goal-weekday-input-group" id="goalWeekdayBaseGroup" style="display: none;">
+                <label class="goal-input-label" for="goalWeekdayBaseInput">平日基準</label>
+                <input
+                  type="number"
+                  id="goalWeekdayBaseInput"
+                  class="goal-num-input"
+                  min="0"
+                  step="1000"
+                  value="50000"
+                  title="平日（月〜金）の1日あたり目標文字数"
+                />
+                <span class="goal-input-unit">文字/日</span>
+              </div>
+            </div>
+
+            <div class="goal-mismatch-notice" id="goalBaselineMismatch" style="display: none;"></div>
+          </div>
+
           <div class="goal-empty-hint" id="goalEmptyHint">
-            Select a target finish due date above to calculate your required daily reading quota and single-day catch-up target.
+            上で目標読了日を設定すると、必要な日次ノルマと1日での軌道修正目標を計算します。
           </div>
 
           <div class="goal-metrics-grid" id="goalMetricsGrid" style="display: none;">
             <div class="goal-cell">
-              <span class="cell-label">TIME UNTIL DUE DATE / 残り日数</span>
-              <strong class="goal-val" id="goalDaysLeftVal">--</strong>
-              <span class="goal-sub" id="goalDaysLeftSub">Baseline: --</span>
+              <span class="cell-label">残り日数</span>
+              <div class="goal-val-row">
+                <strong class="goal-val" id="goalDaysLeftVal">--</strong>
+                <span class="goal-day-split" id="goalDaysSplitMeta" style="display: none;"></span>
+              </div>
+              <span class="goal-sub" id="goalDaysLeftSub">基準: --</span>
             </div>
 
             <div class="goal-cell">
-              <span class="cell-label">REQUIRED PACE (FROM TODAY) / 必要日次ペース</span>
-              <strong class="goal-val" id="goalReqPaceVal">--</strong>
+              <span class="cell-label">必要日次ペース（本日起点）</span>
+              <div class="goal-val-row">
+                <strong class="goal-val" id="goalReqPaceVal">--</strong>
+                <span class="goal-push-tag" id="goalReqPaceTag" style="display: none;"></span>
+              </div>
               <span class="goal-sub" id="goalReqPaceSub">--</span>
             </div>
 
             <div class="goal-cell">
-              <span class="cell-label">LEFT FOR TODAY'S QUOTA / 本日の残りノルマ</span>
+              <div class="goal-cell-head">
+                <span class="cell-label">本日の残りノルマ</span>
+                <span class="goal-day-tag" id="goalTodayTypeTag" style="display: none;">平日</span>
+              </div>
               <strong class="goal-val" id="goalTodayRemVal">--</strong>
               <div class="sharp-bar goal-mini-bar">
                 <div class="sharp-bar-fill" id="goalTodayBar" style="width: 0%"></div>
@@ -218,7 +253,7 @@
             </div>
 
             <div class="goal-cell goal-catchup-cell" id="goalCatchupCell">
-              <span class="cell-label">1-DAY CATCH-UP TO TRACK / 1日で軌道修正</span>
+              <span class="cell-label">1日で軌道修正</span>
               <strong class="goal-val" id="goalCatchupVal">--</strong>
               <span class="goal-sub" id="goalCatchupSub">--</span>
             </div>
@@ -229,14 +264,14 @@
           <table class="editorial-table">
             <thead>
               <tr>
-                <th>SERIES / シリーズ</th>
-                <th class="center">VOLUMES</th>
-                <th class="num">READ / 既読</th>
-                <th class="num">TOTAL / 総計</th>
-                <th class="num">REMAINING / 残り</th>
-                <th style="width: 200px;">PROGRESS / 進捗率</th>
-                <th class="num">ACTIVE HOURS</th>
-                <th class="num">EST. FINISH / 完了予定</th>
+                <th>シリーズ</th>
+                <th class="center">巻数</th>
+                <th class="num">既読</th>
+                <th class="num">総計</th>
+                <th class="num">残り</th>
+                <th style="width: 200px;">進捗率</th>
+                <th class="num">所要時間</th>
+                <th class="num">完了予定</th>
               </tr>
             </thead>
             <tbody id="seriesTableBody"></tbody>
@@ -245,38 +280,38 @@
         </div>
       </section>
 
-      <!-- VIEW 2: CHECKLIST -->
+      <!-- 画面2: 課題一覧 -->
       <section class="view-pane" id="view-checklist">
         <div class="view-heading-bar">
           <div>
-            <span class="view-title-en">CHECKLIST</span>
+            <span class="view-title-en">課題一覧</span>
             <span class="view-title-jp">◆ 指定課題・読了予定リスト ◆</span>
           </div>
-          <span class="view-subtitle-hint">Drag rows to reorder · Click any volume to inspect in Library</span>
+          <span class="view-subtitle-hint">行をドラッグして並び替え・巻名をクリックすると書庫で詳細を表示します</span>
         </div>
 
         <div class="checklist-panel">
           <div class="checklist-top">
             <div class="checklist-title-group">
-              <span class="cell-label">TARGET MILESTONE</span>
-              <input id="milestoneNameInput" class="editorial-input" value="Road to Volume 21" />
+              <span class="cell-label">目標マイルストーン</span>
+              <input id="milestoneNameInput" class="editorial-input" value="21巻までの道のり" />
             </div>
 
             <div class="checklist-stats">
               <div class="cl-stat">
-                <span class="cell-label">REMAINING CHARS</span>
+                <span class="cell-label">残り文字数</span>
                 <strong id="msRemChars">--</strong>
               </div>
               <div class="cl-stat">
-                <span class="cell-label">NET READING TIME</span>
+                <span class="cell-label">正味読書時間</span>
                 <strong id="msActiveHours">--</strong>
               </div>
               <div class="cl-stat">
-                <span class="cell-label">DAYS REMAINING</span>
+                <span class="cell-label">残り日数</span>
                 <strong id="msDaysLeft">--</strong>
               </div>
               <div class="cl-stat crimson">
-                <span class="cell-label">TARGET COMPLETION DATE</span>
+                <span class="cell-label">目標読了予定日</span>
                 <strong id="msFinishDate">--</strong>
               </div>
             </div>
@@ -286,23 +321,23 @@
             <div class="sharp-bar-fill crimson-fill" id="msProgressBar" style="width: 0%"></div>
           </div>
           <div class="checklist-sub">
-            <span id="msProgressLabel">-- / -- chars (--%)</span>
-            <span id="msBooksCountLabel">-- volumes selected</span>
+            <span id="msProgressLabel">-- / --文字 既読（--%）</span>
+            <span id="msBooksCountLabel">課題登録：--冊</span>
           </div>
 
           <div class="table-wrap">
             <table class="editorial-table compact">
               <thead>
                 <tr>
-                  <th class="center" style="width: 58px;">NO.</th>
-                  <th>VOLUME / 書名</th>
-                  <th>CATEGORY</th>
-                  <th class="center">STATUS</th>
-                  <th class="num">READ</th>
-                  <th class="num">TOTAL</th>
-                  <th class="num">REMAINING</th>
-                  <th class="num">EST. HOURS</th>
-                  <th class="center" style="width: 90px;">REMOVE</th>
+                  <th class="center" style="width: 58px;">順</th>
+                  <th>書名</th>
+                  <th>区分</th>
+                  <th class="center">状態</th>
+                  <th class="num">既読</th>
+                  <th class="num">総計</th>
+                  <th class="num">残り</th>
+                  <th class="num">予想時間</th>
+                  <th class="center" style="width: 90px;">解除</th>
                 </tr>
               </thead>
               <tbody id="milestoneTableBody"></tbody>
@@ -311,29 +346,29 @@
         </div>
       </section>
 
-      <!-- VIEW 3: ANALYTICS (Heatmap + Day Inspector + Charts) -->
+      <!-- 画面3: 読書分析 -->
       <section class="view-pane" id="view-analytics">
         <div class="view-heading-bar">
           <div>
-            <span class="view-title-en">ANALYTICS & HISTORY</span>
+            <span class="view-title-en">読書分析</span>
             <span class="view-title-jp">◆ 読書推移・日別記録 ◆</span>
           </div>
-          <span class="view-subtitle-hint">Click any day tile on the heatmap to inspect sessions logged that day</span>
+          <span class="view-subtitle-hint">ヒートマップ上の日付をクリックすると、その日の読書履歴を表示します</span>
         </div>
 
         <div class="heatmap-container">
           <div class="chart-frame-head">
-            <span>ALL-TIME READING HEATMAP</span>
+            <span>全期間 読書ヒートマップ</span>
             <div class="heatmap-head-right">
-              <span class="chart-sub" id="heatmapSummaryLabel">-- ACTIVE DAYS</span>
-              <div class="heatmap-legend" title="Characters read per day">
-                <span>LESS</span>
+              <span class="chart-sub" id="heatmapSummaryLabel">読書日数 --日</span>
+              <div class="heatmap-legend" title="1日あたりの既読文字数">
+                <span>少</span>
                 <i class="hm-swatch lv-0"></i>
                 <i class="hm-swatch lv-1"></i>
                 <i class="hm-swatch lv-2"></i>
                 <i class="hm-swatch lv-3"></i>
                 <i class="hm-swatch lv-4"></i>
-                <span>MORE</span>
+                <span>多</span>
               </div>
             </div>
           </div>
@@ -342,30 +377,30 @@
             <div class="heatmap-board" id="heatmapBoard"></div>
           </div>
 
-          <!-- Selected Day Inspector -->
+          <!-- 選択日の詳細 -->
           <div class="day-inspector" id="dayInspector">
             <div class="day-inspector-top">
               <div class="day-date-box">
-                <span class="cell-label">SELECTED DATE / 選択日</span>
+                <span class="cell-label">選択日</span>
                 <strong class="day-date-title" id="inspDateTitle">—</strong>
               </div>
 
               <div class="day-metrics-row">
                 <div class="day-metric">
-                  <span class="cell-label">TOTAL READ / 読書量</span>
-                  <strong id="inspTotalChars">0 chars</strong>
+                  <span class="cell-label">読書量</span>
+                  <strong id="inspTotalChars">0文字</strong>
                 </div>
                 <div class="day-metric">
-                  <span class="cell-label">READING TIME / 時間</span>
-                  <strong id="inspTotalTime">00h00m</strong>
+                  <span class="cell-label">読書時間</span>
+                  <strong id="inspTotalTime">0分</strong>
                 </div>
                 <div class="day-metric">
-                  <span class="cell-label">SPEED / 読書速度</span>
-                  <strong id="inspSpeed">0 chars/hr</strong>
+                  <span class="cell-label">読書速度</span>
+                  <strong id="inspSpeed">0文字/時</strong>
                 </div>
                 <div class="day-metric">
-                  <span class="cell-label">SESSIONS / 回数</span>
-                  <strong id="inspSessions">0</strong>
+                  <span class="cell-label">回数</span>
+                  <strong id="inspSessions">0回</strong>
                 </div>
               </div>
             </div>
@@ -377,8 +412,8 @@
         <div class="charts-split">
           <div class="chart-frame">
             <div class="chart-frame-head">
-              <span>CUMULATIVE CHARACTERS READ</span>
-              <span class="chart-sub">累計読書文字数推移</span>
+              <span>累計読書文字数推移</span>
+              <span class="chart-sub">全期間累計</span>
             </div>
             <div class="canvas-holder">
               <canvas id="cumulativeCanvas" width="580" height="210"></canvas>
@@ -387,8 +422,8 @@
 
           <div class="chart-frame">
             <div class="chart-frame-head">
-              <span>DAILY OUTPUT (LAST 30 DAYS)</span>
-              <span class="chart-sub">日別読書量（過去30日間）</span>
+              <span>日別読書量（過去30日間）</span>
+              <span class="chart-sub">日次推移</span>
             </div>
             <div class="canvas-holder">
               <canvas id="dailyCanvas" width="580" height="210"></canvas>
@@ -397,40 +432,40 @@
         </div>
       </section>
 
-      <!-- VIEW 4: LIBRARY (Master-Detail Bookshelf + Right Book Inspector Drawer) -->
+      <!-- 画面4: 書庫 -->
       <section class="view-pane view-pane-library" id="view-library">
-        <!-- Sticky Library Toolbar -->
+        <!-- 書庫ツールバー -->
         <div class="library-toolbar">
           <div class="library-filters-wrap">
             <div class="tab-strip" id="seriesFilterGroup"></div>
             <div class="tab-strip" id="statusFilterGroup">
-              <button class="strip-btn active" data-status="all">ALL</button>
-              <button class="strip-btn" data-status="in_progress">READING</button>
-              <button class="strip-btn" data-status="milestone">CHECKLIST</button>
-              <button class="strip-btn" data-status="unread">UNREAD</button>
-              <button class="strip-btn" data-status="completed">COMPLETED</button>
+              <button class="strip-btn active" data-status="all">すべて</button>
+              <button class="strip-btn" data-status="in_progress">読書中</button>
+              <button class="strip-btn" data-status="milestone">課題一覧</button>
+              <button class="strip-btn" data-status="unread">未読</button>
+              <button class="strip-btn" data-status="completed">読了</button>
             </div>
           </div>
 
           <div class="library-search-wrap">
-            <input type="text" id="bookSearchInput" class="library-search-input" placeholder="Search volumes (Ctrl+F)..." />
+            <input type="text" id="bookSearchInput" class="library-search-input" placeholder="書名を検索 (Ctrl+F)..." />
             <span class="library-count-badge" id="bookshelfCount">0</span>
           </div>
         </div>
 
-        <!-- Master-Detail Split: Left Book Grid + Right Book Inspector Drawer -->
+        <!-- 左：書棚グリッド / 右：書籍詳細ドロワー -->
         <div class="library-master-detail">
           <div class="library-catalog-scroll">
             <div class="book-lineup" id="booksGrid"></div>
           </div>
 
-          <!-- Right Book Inspector Drawer -->
+          <!-- 右：書籍詳細ドロワー -->
           <aside class="book-inspector-drawer" id="bookInspectorDrawer">
             <div class="bi-header">
               <img id="biCover" class="bi-cover" alt="" onload="this.style.opacity='1'" onerror="this.style.opacity='0.15'" />
               <div class="bi-header-meta">
-                <span class="bi-series-tag" id="biSeriesTag">SERIES</span>
-                <h3 class="bi-title" id="biTitle">Select a volume</h3>
+                <span class="bi-series-tag" id="biSeriesTag">シリーズ</span>
+                <h3 class="bi-title" id="biTitle">巻を選択してください</h3>
                 <span class="vol-ribbon bi-status-pill" id="biStatusBadge">—</span>
               </div>
             </div>
@@ -440,37 +475,37 @@
                 <div class="sharp-bar-fill" id="biProgressBar" style="width:0%"></div>
               </div>
               <div class="bi-progress-labels">
-                <span id="biCharsLabel">0 / 0 chars</span>
+                <span id="biCharsLabel">0 / 0文字</span>
                 <strong id="biPctLabel">0%</strong>
               </div>
-              <button class="vol-btn bi-checklist-btn" id="biChecklistBtn">+ CHECKLIST</button>
+              <button class="vol-btn bi-checklist-btn" id="biChecklistBtn">＋ 課題リストに追加</button>
             </div>
 
             <div class="bi-section">
-              <div class="bi-section-title">VOLUME TELEMETRY / 統計</div>
+              <div class="bi-section-title">統計情報</div>
               <div class="bi-telemetry-grid">
                 <div class="bi-stat-box">
-                  <span class="cell-label">ACTIVE TIME</span>
-                  <strong id="biActiveTime">00h00m</strong>
+                  <span class="cell-label">累計読書時間</span>
+                  <strong id="biActiveTime">0分</strong>
                 </div>
                 <div class="bi-stat-box">
-                  <span class="cell-label">AVG SPEED</span>
+                  <span class="cell-label">平均速度</span>
                   <strong id="biAvgSpeed">—</strong>
                 </div>
                 <div class="bi-stat-box">
-                  <span class="cell-label">FIRST STARTED</span>
+                  <span class="cell-label">読書開始日</span>
                   <strong id="biFirstStarted">—</strong>
                 </div>
                 <div class="bi-stat-box">
-                  <span class="cell-label">LAST READ</span>
+                  <span class="cell-label">最終読書日</span>
                   <strong id="biLastEnded">—</strong>
                 </div>
                 <div class="bi-stat-box">
-                  <span class="cell-label">REMAINING CHARS</span>
+                  <span class="cell-label">残り文字数</span>
                   <strong id="biRemChars">0</strong>
                 </div>
                 <div class="bi-stat-box">
-                  <span class="cell-label">EST. TIME LEFT</span>
+                  <span class="cell-label">予想残り時間</span>
                   <strong id="biEstTimeLeft">—</strong>
                 </div>
               </div>
@@ -478,8 +513,8 @@
 
             <div class="bi-section bi-sessions-section">
               <div class="bi-section-title">
-                <span>SESSION LOG / 読書履歴</span>
-                <span id="biSessionCountLabel">0 SESSIONS</span>
+                <span>読書履歴</span>
+                <span id="biSessionCountLabel">0件</span>
               </div>
               <div class="bi-session-list" id="biSessionList"></div>
             </div>
@@ -489,52 +524,52 @@
     </main>
   </div>
 
-  <!-- 3. Native Bottom Status Bar -->
+  <!-- 3. ステータスバー -->
   <footer class="statusbar">
     <div class="statusbar-left">
       <span class="status-item">
         <i class="live-dot"></i>
-        <span id="statePathSubtitle">SOURCE: Discovering Hoshi Reader...</span>
+        <span id="statePathSubtitle">取得元：Hoshi Reader を検索中...</span>
       </span>
       <span class="status-divider">|</span>
-      <span class="status-item" id="statusTotalsLabel">-- VOLUMES · -- SESSIONS</span>
+      <span class="status-item" id="statusTotalsLabel">読了 --/--冊・記録 --件</span>
     </div>
     <div class="statusbar-right">
-      <span class="status-item">[1–4] VIEWS · [CTRL+F] SEARCH · [F5] RELOAD</span>
+      <span class="status-item">[1–4] 画面切替・[Ctrl+F] 検索・[F5] 再読込</span>
     </div>
   </footer>
 
-  <!-- 4. In-App Settings Modal (Hoshi Reader Path & Shelves Configurator) -->
+  <!-- 4. 設定モーダル -->
   <div class="modal-backdrop" id="settingsModal">
     <div class="modal-window">
       <div class="modal-head">
-        <span>ARCHIVE CONFIGURATION // 設定</span>
+        <span>設定</span>
         <button class="modal-close-btn" id="closeSettingsBtn">&#10005;</button>
       </div>
       <div class="modal-body">
         <div class="modal-field">
           <label class="cell-label" for="cfgHoshiDirInput">
-            HOSHI READER FOLDER OVERRIDE (LEAVE BLANK FOR AUTO-DISCOVERY)
+            Hoshi Reader フォルダのパス指定（空欄で自動検出）
           </label>
           <input
             type="text"
             id="cfgHoshiDirInput"
             class="modal-text-input"
-            placeholder="Auto-discovered (e.g. G:\Meu Drive\Hoshi Reader)"
+            placeholder="自動検出（例：G:\マイドライブ\Hoshi Reader）"
           />
-          <div class="modal-hint" id="cfgDiscoveredHint">Resolved: —</div>
+          <div class="modal-hint" id="cfgDiscoveredHint">現在の参照先：—</div>
         </div>
 
         <div class="modal-field">
           <label class="cell-label">
-            ACTIVE HOSHI READER SHELVES (.shelves.json)
+            対象の本棚（.shelves.json）
           </label>
           <div class="shelf-config-list" id="cfgShelvesList"></div>
         </div>
 
         <div class="modal-actions">
-          <button class="tb-action-btn" id="cancelSettingsBtn">CANCEL</button>
-          <button class="tb-action-btn primary" id="saveSettingsBtn">SAVE CONFIGURATION</button>
+          <button class="tb-action-btn" id="cancelSettingsBtn">キャンセル</button>
+          <button class="tb-action-btn primary" id="saveSettingsBtn">設定を保存</button>
         </div>
       </div>
     </div>

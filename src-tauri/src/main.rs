@@ -60,35 +60,43 @@ fn default_shelves() -> Vec<ShelfConfig> {
         ShelfConfig {
             shelf: "Re:ゼロ".to_string(),
             slug: "main".to_string(),
-            name: "Main Novels".to_string(),
-            category_label: "本編 (Main Novels)".to_string(),
-            filter_label: "本編 (MAIN)".to_string(),
+            name: "本編".to_string(),
+            category_label: "本編".to_string(),
+            filter_label: "本編".to_string(),
         },
         ShelfConfig {
             shelf: "Re:ゼロ 短編集".to_string(),
             slug: "tanpenshuu".to_string(),
-            name: "Tanpenshuu (短編集)".to_string(),
-            category_label: "短編集 (Tanpenshuu)".to_string(),
-            filter_label: "短編集 (TANPENSHUU)".to_string(),
+            name: "短編集".to_string(),
+            category_label: "短編集".to_string(),
+            filter_label: "短編集".to_string(),
         },
         ShelfConfig {
             shelf: "Re:ゼロ Ex".to_string(),
             slug: "ex".to_string(),
-            name: "EX Novels".to_string(),
-            category_label: "Ex (EX Novels)".to_string(),
-            filter_label: "EX (EX NOVELS)".to_string(),
+            name: "Ex".to_string(),
+            category_label: "Ex".to_string(),
+            filter_label: "Ex".to_string(),
         },
         ShelfConfig {
             shelf: "Re:ゼロ 小編集".to_string(),
             slug: "shouhenshuu".to_string(),
-            name: "Shouhenshuu (小編集)".to_string(),
-            category_label: "小編集 (Shouhenshuu)".to_string(),
-            filter_label: "小編集 (ART BOX)".to_string(),
+            name: "小編集".to_string(),
+            category_label: "小編集".to_string(),
+            filter_label: "小編集".to_string(),
         },
     ]
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+fn default_pace_mode() -> String {
+    "flat".to_string()
+}
+
+fn default_weekday_base_target() -> i64 {
+    50_000
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 struct DeadlineGoal {
     #[serde(rename = "dueDate")]
     due_date: String,
@@ -96,6 +104,37 @@ struct DeadlineGoal {
     start_date: String,
     #[serde(rename = "startRemainingChars")]
     start_remaining_chars: i64,
+    #[serde(rename = "paceMode", default = "default_pace_mode")]
+    pace_mode: String,
+    #[serde(rename = "weekdayBaseTarget", default = "default_weekday_base_target")]
+    weekday_base_target: i64,
+    #[serde(rename = "lockedWeekdayTarget", default)]
+    locked_weekday_target: Option<i64>,
+    #[serde(rename = "lockedWeekendTarget", default)]
+    locked_weekend_target: Option<i64>,
+    #[serde(rename = "lockedWeekendBonus", default)]
+    locked_weekend_bonus: Option<i64>,
+    #[serde(rename = "lockedPaceMode", default)]
+    locked_pace_mode: Option<String>,
+    #[serde(rename = "lockedWeekdayBaseTarget", default)]
+    locked_weekday_base_target: Option<i64>,
+}
+
+impl DeadlineGoal {
+    fn normalized(mut self) -> Self {
+        if self.pace_mode != "weekday_weekend" {
+            self.pace_mode = "flat".to_string();
+        }
+        if self.weekday_base_target < 0 {
+            self.weekday_base_target = 0;
+        }
+        if let Some(ref mode) = self.locked_pace_mode {
+            if mode != "flat" && mode != "weekday_weekend" {
+                self.locked_pace_mode = None;
+            }
+        }
+        self
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -163,6 +202,7 @@ fn load_config() -> AppConfig {
                     .map(|(i, s)| s.normalized(i))
                     .collect();
             }
+            parsed.deadline_goal = parsed.deadline_goal.map(DeadlineGoal::normalized);
             return parsed;
         }
     }
@@ -276,7 +316,7 @@ fn load_checklist() -> ChecklistPayload {
         }
     }
     ChecklistPayload {
-        name: "Road to Volume 21".to_string(),
+        name: "21巻までの道のり".to_string(),
         stems: DEFAULT_CHECKLIST.iter().map(|s| (*s).to_string()).collect(),
     }
 }
@@ -444,7 +484,7 @@ fn get_rezero_data() -> Value {
 
     if !state_dir.exists() {
         return json!({
-            "error": format!("State directory not found: {}", state_dir_str)
+            "error": format!("stateディレクトリが見つかりません: {}", state_dir_str)
         });
     }
 
@@ -716,7 +756,8 @@ fn save_checklist(payload: ChecklistPayload) -> Result<Value, String> {
 }
 
 #[tauri::command]
-fn save_config(payload: AppConfig) -> Result<Value, String> {
+fn save_config(mut payload: AppConfig) -> Result<Value, String> {
+    payload.deadline_goal = payload.deadline_goal.map(DeadlineGoal::normalized);
     let path = resolve_app_file("config.json");
     let body = serde_json::to_string_pretty(&payload).map_err(|e| e.to_string())?;
     fs::write(&path, body).map_err(|e| e.to_string())?;
@@ -726,7 +767,7 @@ fn save_config(payload: AppConfig) -> Result<Value, String> {
 #[tauri::command]
 fn save_deadline_goal(payload: Option<DeadlineGoal>) -> Result<Value, String> {
     let mut config = load_config();
-    config.deadline_goal = payload;
+    config.deadline_goal = payload.map(DeadlineGoal::normalized);
     let path = resolve_app_file("config.json");
     let body = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
     fs::write(&path, body).map_err(|e| e.to_string())?;
@@ -858,4 +899,60 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Re:Zero Reading Archive Tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_deadline_goal_deserializes_with_defaults() {
+        let raw = r#"{
+            "hoshiReaderDir": null,
+            "shelves": [],
+            "deadlineGoal": {
+                "dueDate": "2027-03-07",
+                "startDate": "2026-12-09",
+                "startRemainingChars": 4963935
+            }
+        }"#;
+
+        let cfg: AppConfig = serde_json::from_str(raw).expect("valid legacy config");
+        let goal = cfg.deadline_goal.expect("goal present").normalized();
+        assert_eq!(goal.due_date, "2027-03-07");
+        assert_eq!(goal.start_date, "2026-12-09");
+        assert_eq!(goal.start_remaining_chars, 4_963_935);
+        assert_eq!(goal.pace_mode, "flat");
+        assert_eq!(goal.weekday_base_target, 50_000);
+        assert_eq!(goal.locked_weekday_target, None);
+        assert_eq!(goal.locked_weekend_target, None);
+        assert_eq!(goal.locked_weekend_bonus, None);
+        assert_eq!(goal.locked_pace_mode, None);
+        assert_eq!(goal.locked_weekday_base_target, None);
+    }
+
+    #[test]
+    fn split_deadline_goal_roundtrips_all_fields() {
+        let goal = DeadlineGoal {
+            due_date: "2027-03-07".to_string(),
+            start_date: "2026-12-11".to_string(),
+            start_remaining_chars: 4_858_066,
+            pace_mode: "weekday_weekend".to_string(),
+            weekday_base_target: 50_000,
+            locked_weekday_target: Some(50_000),
+            locked_weekend_target: Some(69_541),
+            locked_weekend_bonus: Some(19_541),
+            locked_pace_mode: Some("weekday_weekend".to_string()),
+            locked_weekday_base_target: Some(50_000),
+        };
+
+        let json_str = serde_json::to_string(&goal).expect("serialize");
+        let parsed: DeadlineGoal = serde_json::from_str(&json_str).expect("deserialize");
+        assert_eq!(parsed, goal);
+        assert!(json_str.contains("\"paceMode\":\"weekday_weekend\""));
+        assert!(json_str.contains("\"weekdayBaseTarget\":50000"));
+        assert!(json_str.contains("\"lockedWeekdayTarget\":50000"));
+        assert!(json_str.contains("\"lockedWeekendTarget\":69541"));
+        assert!(json_str.contains("\"lockedWeekendBonus\":19541"));
+    }
 }
